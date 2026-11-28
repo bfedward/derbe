@@ -4,6 +4,12 @@ Internal development history for Derbe. Not user-facing.
 
 ## [Unreleased]
 
+- Tests for the employee invitation flow (employee_invite_it.rs): one invitation per new employee with a 64-character token, no password and no login until it's set, only the token's SHA-256 is stored, employee and token roll back with the email, setting a password works once and verifies the email, expired, reused and made-up tokens all get the same 400, and passwords outside 12–72 characters are refused without using up the link. Worker test that the token is removed from the outbox once sent; render tests for the invite link and escaping. Fixed create_employee in the test helpers, which still read the old { employee, temporary_password } response.
+
+- Added PasswordInput, a password field with a show/hide button, used on the set-password and login pages. It passes FormControl's id and ARIA attributes to the inner input, so labels and error messages stay linked. Edge's built-in reveal button is hidden so it doesn't appear twice.
+
+- After creating an employee, the Organisation page says who was created and that an invitation was sent to their email; after an edit, it says they were updated. The new useFlashMessage hook reads a one-off message from the navigation state and clears it, so it doesn't reappear on refresh; the login page uses it for 'Your password is set.'
+
 - Removed the /dashboard prefix from all pages: the logged-in home is now /home, and other pages are at the root (e.g. /my-leave, /leave-request/:id). Deleted LegacyDashboardRedirect and its routes. Added routes.ts with a ROUTES object, used by every link, navigate call, sidebar check and page title, instead of hard-coded paths. It's kept separate from API_PATHS, which are the backend's URLs.
 
 - The leave request form's Employee dropdown now only offers people the user may request leave for, matching the backend scope: everyone for an admin, themselves and their direct reports for a manager, only themselves for a regular user (shown locked). It defaults to the logged-in user instead of the first employee in the list. Fixed submitting a request navigating to a non-existent /dashboard/leave-request/:id route, and it now also refreshes Team Leave.

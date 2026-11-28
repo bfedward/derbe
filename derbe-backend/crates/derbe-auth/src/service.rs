@@ -8,8 +8,73 @@ use time::Duration;
 use uuid::Uuid;
 
 use crate::{
-    dto::LoginRequest, jwt::make_token, middleware::SESSION_COOKIE, model::CurrentUser, repository,
+    dto::{LoginRequest, SetPasswordRequest},
+    jwt::make_token,
+    middleware::SESSION_COOKIE,
+    model::CurrentUser,
+    repository,
 };
+
+pub async fn set_password(input: SetPasswordRequest, ctx: &AppState) -> Result<(), AppError> {
+    let invalid = || AppError::ValidationFailed("This link is invalid or has expired.".to_owned());
+    let password_hash = pwhash::bcrypt::hash(&input.password).map_err(|e| {
+        tracing::error!("Failed to hash password: {e}");
+        AppError::HashFailure
+    })?;
+
+    let mut tx = ctx.pool.begin().await?;
+
+    // Marking it used in the same statement that checks it means a token can't be used twice,
+    // even by two requests at the same moment.
+    let employee_unid = sqlx::query_scalar!(
+        r#"
+            UPDATE employee_tokens
+            SET used_at = now()
+            WHERE token_hash = $1
+              AND purpose = 'set_password'
+              AND used_at IS NULL
+              AND expires_at > now()
+            RETURNING employee_unid
+        "#,
+        derbe_core::token::hash_token(&input.token)
+    )
+    .fetch_optional(&mut *tx)
+    .await?
+    .ok_or_else(|| {
+        tracing::warn!("set_password: no unused, unexpired set_password token matches");
+        invalid()
+    })?;
+
+    let updated = sqlx::query!(
+        r#"
+            UPDATE employees
+            SET password = $2,
+                email_verified_at = COALESCE(email_verified_at, now()),
+                updated_at = now()
+            WHERE unid = $1 AND deleted_at IS NULL
+        "#,
+        employee_unid,
+        password_hash
+    )
+    .execute(&mut *tx)
+    .await?;
+    if updated.rows_affected() == 0 {
+        tracing::warn!(%employee_unid, "set_password: token is valid but the employee is deleted");
+        return Err(invalid());
+    }
+
+    // Any other outstanding invitation for this employee is no longer needed.
+    sqlx::query!(
+        "UPDATE employee_tokens SET used_at = now()
+         WHERE employee_unid = $1 AND purpose = 'set_password' AND used_at IS NULL",
+        employee_unid
+    )
+    .execute(&mut *tx)
+    .await?;
+
+    tx.commit().await?;
+    Ok(())
+}
 
 /// Checks the credentials and returns a session token.
 pub async fn login(input: LoginRequest, ctx: &AppState) -> Result<String, AppError> {
@@ -17,7 +82,10 @@ pub async fn login(input: LoginRequest, ctx: &AppState) -> Result<String, AppErr
         .await?
         .ok_or(AppError::Unauthorized("invalid credentials"))?;
 
-    if !pwhash::unix::verify(&input.password, &credentials.password) {
+    let Some(password_hash) = credentials.password else {
+        return Err(AppError::Unauthorized("invalid credentials"));
+    };
+    if !pwhash::unix::verify(&input.password, &password_hash) {
         return Err(AppError::Unauthorized("invalid credentials"));
     }
 

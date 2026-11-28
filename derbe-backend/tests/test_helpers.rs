@@ -338,8 +338,7 @@ pub async fn create_employee(
 
     assert_eq!(response.status(), StatusCode::CREATED);
 
-    // The response also carries `temporary_password`; callers want the employee.
-    get_response_body_as_json(response).await["employee"].take()
+    get_response_body_as_json(response).await
 }
 
 pub async fn create_leave_type(name: &str, client: &Client, app: &TestApp) -> serde_json::Value {

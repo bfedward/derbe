@@ -3,11 +3,12 @@ use derbe_core::{
     error::AppError,
     model::{EmployeeAccess, EmployeeRole},
 };
+use derbe_email::model::{EmailTemplate, EmployeeInvitePayload};
 use uuid::Uuid;
 
 use crate::dto::{
     request::{EmployeeCreate, EmployeeUpdate},
-    response::{CreatedEmployeeResponse, EmployeeDetailsResponse, EmployeeResponse},
+    response::{EmployeeDetailsResponse, EmployeeResponse},
 };
 
 use crate::repository;
@@ -33,10 +34,38 @@ pub async fn list(ctx: &AppState) -> Result<Vec<EmployeeResponse>, AppError> {
 
 pub async fn create(
     dto: EmployeeCreate,
+    created_by: Uuid,
     ctx: &AppState,
-) -> Result<CreatedEmployeeResponse, AppError> {
+) -> Result<EmployeeResponse, AppError> {
     validate_create(&dto, ctx).await?;
-    repository::create(dto, ctx).await
+    let creator = get_by_id(created_by, ctx).await?;
+
+    let mut tx = ctx.pool.begin().await?;
+    let employee = repository::create(&mut tx, dto).await?;
+
+    let token = derbe_core::token::new_token();
+    let token_id = repository::create_set_password_token(
+        &mut tx,
+        employee.employee_unid,
+        &derbe_core::token::hash_token(&token),
+    )
+    .await?;
+
+    derbe_email::repository::enqueue(
+        &mut tx,
+        &format!("employee:{}:invite:{token_id}", employee.employee_unid),
+        &employee.email,
+        EmailTemplate::EmployeeInvite,
+        &EmployeeInvitePayload {
+            first_name: employee.first_name.clone(),
+            invited_by: format!("{} {}", creator.first_name, creator.last_name),
+            token,
+        },
+    )
+    .await?;
+
+    tx.commit().await?;
+    Ok(employee)
 }
 
 pub async fn validate_create(dto: &EmployeeCreate, ctx: &AppState) -> Result<(), AppError> {

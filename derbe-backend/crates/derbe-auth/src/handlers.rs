@@ -1,10 +1,16 @@
-use axum::{Json, extract::State};
+use axum::{Json, extract::State, http::StatusCode};
 use axum_extra::extract::CookieJar;
 use derbe_core::error::AppError;
 use derbe_core::state::AppState;
 use serde_json::{Value, json};
+use validator::Validate;
 
-use crate::{dto::LoginRequest, middleware::session_claims, model::CurrentUser, service};
+use crate::{
+    dto::{LoginRequest, SetPasswordRequest},
+    middleware::session_claims,
+    model::CurrentUser,
+    service,
+};
 
 pub async fn login(
     State(state): State<AppState>,
@@ -14,6 +20,17 @@ pub async fn login(
     let token = service::login(input, &state).await?;
     let jar = jar.add(service::session_cookie(token, &state));
     Ok((jar, Json(json!({"ok": true}))))
+}
+
+pub async fn set_password(
+    State(state): State<AppState>,
+    Json(input): Json<SetPasswordRequest>,
+) -> Result<StatusCode, AppError> {
+    input
+        .validate()
+        .map_err(AppError::RequestValidationFailed)?;
+    service::set_password(input, &state).await?;
+    Ok(StatusCode::NO_CONTENT)
 }
 
 pub async fn me(

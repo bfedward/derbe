@@ -22,6 +22,7 @@ import type { CurrentUser } from "./bindings/CurrentUser";
 import type { DivisionCreate } from "./bindings/DivisionCreate";
 import type { LeaveRequestDetailsResponse } from "./bindings/LeaveRequestDetailsResponse";
 import type { LocationCreate } from "./bindings/LocationCreate";
+import type { SetPasswordRequest } from "./bindings/SetPasswordRequest";
 import type { TeamLeaveResponse } from "./bindings/TeamLeaveResponse";
 
 const API_DEFAULT_BASE_URL = "http://localhost:8001";
@@ -37,6 +38,7 @@ interface LoginRequest {
 
 const API_PATHS = {
   login: "/login",
+  setPassword: "/setPassword",
   logout: "/logout",
   me: "/me",
   divisions: "/divisions",
@@ -118,6 +120,9 @@ function putJson<T>(path: string, body: unknown, signal?: AbortSignal): Promise<
 export function login(input: LoginRequest) {
   return postJson<{ ok: boolean }>(API_PATHS.login, input);
 }
+
+export const setPassword = (body: SetPasswordRequest) =>
+  postJson<void>(API_PATHS.setPassword, body);
 
 export function logout() {
   return postJson<{ ok: boolean }>(API_PATHS.logout);

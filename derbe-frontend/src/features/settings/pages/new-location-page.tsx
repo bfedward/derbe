@@ -52,6 +52,7 @@ export function NewLocationPage() {
           <Form {...form}>
             <form
               className="grid max-w-2xl gap-5"
+              autoComplete="off"
               onSubmit={form.handleSubmit((values) => mutation.mutate(values))}
             >
               <FormField
@@ -61,7 +62,7 @@ export function NewLocationPage() {
                   <FormItem>
                     <FormLabel>Name</FormLabel>
                     <FormControl>
-                      <Input {...field} />
+                      <Input autoComplete="off" {...field} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>

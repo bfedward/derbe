@@ -218,6 +218,7 @@ export function LeaveRequestFormPage() {
           <Form {...form}>
             <form
               className="grid max-w-2xl gap-5"
+              autoComplete="off"
               onSubmit={form.handleSubmit((values) => mutation.mutate(values))}
             >
               <RHFField

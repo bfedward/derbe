@@ -34,10 +34,3 @@ pub struct EmployeeDetailsResponse {
     pub manager: Option<String>,
     pub email: String,
 }
-
-#[derive(Serialize, Deserialize, TS)]
-#[ts(export)]
-pub struct CreatedEmployeeResponse {
-    pub employee: EmployeeResponse,
-    pub temporary_password: String,
-}

@@ -3,11 +3,11 @@
 - Upgrade backend deps and fix issues.
 - the “no overlapping accepted leave” check runs before the transaction starts, so two overlapping requests accepted at the same moment could both get through.
 - sempahore for tests?
-- make employees verify their email address before sending emails to them??
-- Create an employee -> send an email for them to set their password??
+
+
 - "Forgot my password" link on login screen -> sends email for password reset??
 - Frontend: hide buttons and links depending on the current user's role. E.g. don't let a regular user create employees.
-- Remove the suggested values appearing for all form fields in the browser.
+
 - Don't show the "More Info Required", "Reject" and "Accept" butt
 - a manager can move a report to another team.
 - a regular user can't open their own details, but they can save changes to them through the API, including their own manager_unid, division_id and email.

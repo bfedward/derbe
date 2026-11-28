@@ -163,7 +163,10 @@ impl EmailWorker {
 
     async fn mark_sent(&self, id: i64) -> Result<(), sqlx::Error> {
         sqlx::query!(
-            "UPDATE email_outbox SET sent_at = now(), locked_until = NULL, last_error = NULL WHERE id = $1",
+            "UPDATE email_outbox
+             SET sent_at = now(), locked_until = NULL, last_error = NULL,
+                 payload = payload - 'token'
+             WHERE id = $1",
             id
         )
         .execute(&self.pool)

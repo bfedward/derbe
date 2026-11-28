@@ -44,6 +44,7 @@ import { LocationsPage } from "@/features/settings/pages/locations-page";
 import { NewDivisionPage } from "@/features/settings/pages/new-division-page";
 import { NewLeaveTypePage } from "@/features/settings/pages/new-leave-type-page";
 import { NewLocationPage } from "@/features/settings/pages/new-location-page";
+import { SetPasswordPage } from "./features/auth/pages/set-password-page";
 import { ROUTES } from "./routes";
 
 const PAGE_TITLES: Record<string, string> = {
@@ -137,7 +138,8 @@ function App() {
     <BrowserRouter>
       <Routes>
         <Route element={<LoginLayout />}>
-          <Route path="/login" element={<LoginPage />} />
+          <Route path={ROUTES.login} element={<LoginPage />} />
+          <Route path={ROUTES.setPassword} element={<SetPasswordPage />} />
         </Route>
         <Route path={ROUTES.publicHome} element={<PublicHomePage />} />
         <Route element={<ProtectedRoute />}>

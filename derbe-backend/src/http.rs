@@ -17,7 +17,7 @@ use tower_http::{
 
 use crate::routes;
 use derbe_auth::{
-    handlers::{login, logout, me},
+    handlers::{login, logout, me, set_password},
     middleware::require_auth,
 };
 use derbe_core::{configuration::Settings, state::AppState};
@@ -76,6 +76,7 @@ pub fn app_router(state: AppState, cors_origins: &[String]) -> Router {
     let public = Router::new()
         .route("/health", get(health))
         .route("/login", post(login))
+        .route("/setPassword", post(set_password))
         .route("/logout", post(logout))
         .route("/me", get(me));
 

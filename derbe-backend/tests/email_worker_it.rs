@@ -300,3 +300,48 @@ async fn a_retry_inside_the_cutoff_is_still_sent() {
 
     cleanup_test_app(app).await;
 }
+
+#[tokio::test]
+async fn the_token_is_removed_from_an_invitation_once_it_is_sent() {
+    let app = spawn_app().await;
+    let pool = &app.ctx.pool;
+    let (url, fake) = spawn_fake_resend(200).await;
+    let token = "ab".repeat(32);
+    let id: i64 = sqlx::query_scalar(
+        "INSERT INTO email_outbox (event_key, recipient, template, payload)
+         VALUES ('employee:x:invite:1', 'nina@derbe.test', 'employee_invite', $1)
+         RETURNING id",
+    )
+    .bind(json!({ "first_name": "Nina", "invited_by": "Ada Testerson", "token": token }))
+    .fetch_one(pool)
+    .await
+    .unwrap();
+
+    worker(pool, url).process_batch().await.unwrap();
+
+    let (sent, token_left, first_name): (bool, Option<String>, Option<String>) = sqlx::query_as(
+        "SELECT sent_at IS NOT NULL, payload->>'token', payload->>'first_name'
+         FROM email_outbox WHERE id = $1",
+    )
+    .bind(id)
+    .fetch_one(pool)
+    .await
+    .unwrap();
+    assert!(sent);
+    assert_eq!(
+        token_left, None,
+        "the raw token must not stay in the outbox"
+    );
+    assert_eq!(
+        first_name.as_deref(),
+        Some("Nina"),
+        "only the token is removed"
+    );
+
+    // The email itself did carry the link.
+    let requests = fake.requests.lock().unwrap();
+    let html = requests[0].body["html"].as_str().unwrap();
+    assert!(html.contains(&format!("https://derbe.test/set-password#token={token}")));
+
+    cleanup_test_app(app).await;
+}

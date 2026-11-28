@@ -10,6 +10,7 @@ use derbe_core::model::LeaveStatus;
 pub enum EmailTemplate {
     LeaveRequestSubmitted,
     LeaveRequestDecision,
+    EmployeeInvite,
 }
 
 /// Sent to the manager when an employee submits a request.
@@ -34,4 +35,13 @@ pub struct LeaveRequestDecisionPayload {
     pub total_duration: f64,
     pub decision: LeaveStatus,
     pub decided_by: String,
+}
+
+/// Sent to a new employee so they can set their password.
+#[derive(Debug, Serialize, Deserialize)]
+pub struct EmployeeInvitePayload {
+    pub first_name: String,
+    pub invited_by: String,
+    /// The raw token. Removed from the outbox row once the email is sent.
+    pub token: String,
 }

@@ -255,7 +255,7 @@ async fn employee_email_is_stored_lowercase() {
 
     let response_json = get_response_body_as_json(response).await;
 
-    assert_eq!(response_json["employee"]["email"], "dorothy@derbe.com");
+    assert_eq!(response_json["email"], "dorothy@derbe.com");
 
     cleanup_test_app(app).await;
 }
@@ -344,8 +344,8 @@ async fn cannot_update_an_employee_to_another_employees_email() {
         )
         .await,
     )
-    .await["employee"]
-        .take();
+    .await
+    .take();
     let bea_url = format!("{url}/{}", bea["employee_unid"].as_str().unwrap());
 
     let taken = client
@@ -432,7 +432,7 @@ async fn an_admin_can_create_a_manager() {
 
     assert_eq!(response.status(), StatusCode::CREATED);
     let body = get_response_body_as_json(response).await;
-    assert_eq!(body["employee"]["role"], "Manager");
+    assert_eq!(body["role"], "Manager");
 
     cleanup_test_app(app).await;
 }
@@ -470,7 +470,7 @@ async fn omitting_the_role_creates_a_regular_employee() {
 
     assert_eq!(response.status(), StatusCode::CREATED);
     let body = get_response_body_as_json(response).await;
-    assert_eq!(body["employee"]["role"], "RegularUser");
+    assert_eq!(body["role"], "RegularUser");
 
     cleanup_test_app(app).await;
 }
@@ -494,8 +494,8 @@ async fn a_manager_can_create_an_employee_who_reports_to_them() {
 
     assert_eq!(response.status(), StatusCode::CREATED);
     let body = get_response_body_as_json(response).await;
-    assert_eq!(body["employee"]["role"], "RegularUser");
-    assert_eq!(body["employee"]["manager_unid"], mandy.unid.to_string());
+    assert_eq!(body["role"], "RegularUser");
+    assert_eq!(body["manager_unid"], mandy.unid.to_string());
 
     cleanup_test_app(app).await;
 }

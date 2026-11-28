@@ -1,4 +1,4 @@
-use derbe_auth::model::CurrentUser;
+use derbe_auth::{dto::SetPasswordRequest, model::CurrentUser};
 use derbe_core::model::{EmployeeRole, LeaveStatus};
 use derbe_divisions::dto::{
     request::{DivisionCreate, DivisionUpdate},
@@ -36,6 +36,7 @@ use ts_rs::TS;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     CurrentUser::export_all()?;
+    SetPasswordRequest::export_all()?;
     EmployeeRole::export_all()?;
     DivisionCreate::export_all()?;
     DivisionUpdate::export_all()?;

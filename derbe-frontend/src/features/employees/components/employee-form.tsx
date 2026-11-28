@@ -116,10 +116,13 @@ export function EmployeeForm({ employee_unid }: { employee_unid?: string }) {
       const { role: _role, ...update } = values;
       return updateEmployee(employee_unid, update);
     },
-    onSuccess: async () => {
+    onSuccess: async (employee) => {
       await queryClient.invalidateQueries({ queryKey: derbeKeys.employees() });
       await queryClient.invalidateQueries({ queryKey: derbeKeys.employeeDetails() });
-      navigate(ROUTES.organisation);
+      const message = isEditing
+        ? `${employee.first_name} ${employee.last_name} has been updated.`
+        : `${employee.first_name} ${employee.last_name} has been created. An invitation has been sent to ${employee.email}.`;
+      navigate(ROUTES.organisation, { state: { message } });
     },
   });
 
@@ -160,6 +163,7 @@ export function EmployeeForm({ employee_unid }: { employee_unid?: string }) {
           <Form {...form}>
             <form
               className="grid max-w-2xl gap-5"
+              autoComplete="off"
               onSubmit={form.handleSubmit((values) => saveMutation.mutate(values))}
             >
               <RHFField
@@ -169,7 +173,7 @@ export function EmployeeForm({ employee_unid }: { employee_unid?: string }) {
                   <FormItem>
                     <FormLabel>First Name</FormLabel>
                     <FormControl>
-                      <Input {...field} />
+                      <Input autoComplete="off" {...field} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -182,7 +186,7 @@ export function EmployeeForm({ employee_unid }: { employee_unid?: string }) {
                   <FormItem>
                     <FormLabel>Last Name</FormLabel>
                     <FormControl>
-                      <Input {...field} />
+                      <Input autoComplete="off" {...field} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -195,7 +199,7 @@ export function EmployeeForm({ employee_unid }: { employee_unid?: string }) {
                   <FormItem>
                     <FormLabel>Email</FormLabel>
                     <FormControl>
-                      <Input type="email" {...field} />
+                      <Input type="email" autoComplete="off" {...field} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -208,7 +212,7 @@ export function EmployeeForm({ employee_unid }: { employee_unid?: string }) {
                   <FormItem>
                     <FormLabel>Job Title</FormLabel>
                     <FormControl>
-                      <Input {...field} />
+                      <Input autoComplete="off" {...field} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>

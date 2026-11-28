@@ -10,6 +10,7 @@ import {
 import { OrganisationChart } from "@/components/my-components/organisation-chart";
 import { PageHeading } from "@/components/page-heading";
 import { QueryMessage } from "@/components/query-message";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -24,6 +25,7 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ROLE_LABELS } from "@/features/employees/constants";
 import { EMPTY_VALUE } from "@/features/settings/constants";
+import { useFlashMessage } from "@/lib/flash-message";
 import { ROUTES } from "@/routes";
 
 export function OrganisationPage() {
@@ -32,6 +34,7 @@ export function OrganisationPage() {
     currentUser?.role === "Admin" || currentUser?.role === "Manager";
   const canViewEmployees = isAdminOrManager; // EmployeePermission::View
   const canCreateEmployees = isAdminOrManager; // EmployeePermission::Create
+  const message = useFlashMessage();
 
   const employeesQuery = useQuery(employeesQueryOptions());
   const divisionsQuery = useQuery(divisionsQueryOptions());
@@ -55,6 +58,11 @@ export function OrganisationPage() {
           )
         }
       />
+      {message && (
+        <Alert className="mb-5" role="status">
+          <AlertDescription>{message}</AlertDescription>
+        </Alert>
+      )}
       {pending || error ? (
         <QueryMessage error={error} />
       ) : (

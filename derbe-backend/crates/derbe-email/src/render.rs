@@ -1,10 +1,13 @@
 use chrono::NaiveDate;
 
-use crate::model::{EmailTemplate, LeaveRequestDecisionPayload, LeaveRequestSubmittedPayload};
+use crate::model::{
+    EmailTemplate, EmployeeInvitePayload, LeaveRequestDecisionPayload, LeaveRequestSubmittedPayload,
+};
 
 const LAYOUT: &str = include_str!("templates/layout.html");
 const SUBMITTED: &str = include_str!("templates/leave-request-submitted.html");
 const DECISION: &str = include_str!("templates/leave-request-decision.html");
+const INVITE: &str = include_str!("templates/employee-invite.html");
 
 pub struct RenderedEmail {
     pub subject: String,
@@ -84,6 +87,23 @@ pub fn render(
                 ],
             )?;
             (subject, content)
+        }
+        EmailTemplate::EmployeeInvite => {
+            let p: EmployeeInvitePayload = serde_json::from_value(payload)?;
+            let link = format!(
+                "{}/set-password#token={}",
+                app_base_url.trim_end_matches('/'),
+                p.token
+            );
+            let content = fill(
+                INVITE,
+                &[
+                    ("first_name", Value::Text(p.first_name)),
+                    ("invited_by", Value::Text(p.invited_by)),
+                    ("link", Value::Text(link)),
+                ],
+            )?;
+            ("Set up your Derbe account".to_owned(), content)
         }
     };
 
@@ -222,5 +242,45 @@ mod tests {
             render("nope", json!({}), "https://derbe.app"),
             Err(RenderError::UnknownTemplate(_))
         ));
+    }
+
+    fn invite(invited_by: &str, token: &str) -> serde_json::Value {
+        json!({ "first_name": "Nina", "invited_by": invited_by, "token": token })
+    }
+
+    #[test]
+    fn invite_link_carries_the_token_after_a_hash() {
+        let token = "ab".repeat(32);
+        let email = render(
+            "employee_invite",
+            invite("Ada Testerson", &token),
+            "https://derbe.app/",
+        )
+        .unwrap();
+
+        assert_eq!(email.subject, "Set up your Derbe account");
+        assert!(
+            email
+                .html
+                .contains(&format!("https://derbe.app/set-password#token={token}"))
+        );
+        assert!(
+            !email.html.contains("{{"),
+            "every placeholder must be filled"
+        );
+        assert!(email.html.contains("Hi Nina"));
+    }
+
+    #[test]
+    fn invite_escapes_the_inviters_name() {
+        let email = render(
+            "employee_invite",
+            invite("<b>Ada</b>", &"ab".repeat(32)),
+            "https://derbe.app",
+        )
+        .unwrap();
+
+        assert!(email.html.contains("&lt;b&gt;Ada&lt;/b&gt;"));
+        assert!(!email.html.contains("<b>Ada</b>"));
     }
 }

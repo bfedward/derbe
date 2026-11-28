@@ -1,11 +1,10 @@
 use derbe_core::error::AppError;
 use derbe_core::state::AppState;
-use pwhash;
-use tracing;
+use sqlx::PgConnection;
 use uuid::Uuid;
 
 use crate::dto::request::{EmployeeCreate, EmployeeUpdate};
-use crate::dto::response::{CreatedEmployeeResponse, EmployeeDetailsResponse, EmployeeResponse};
+use crate::dto::response::{EmployeeDetailsResponse, EmployeeResponse};
 
 use crate::model::EmploymentType;
 use derbe_core::model::{EmployeeAccess, EmployeeRole};
@@ -77,40 +76,19 @@ pub async fn list(ctx: &AppState) -> Result<Vec<EmployeeResponse>, AppError> {
 }
 
 pub async fn create(
+    conn: &mut PgConnection,
     dto: EmployeeCreate,
-    ctx: &AppState,
-) -> Result<CreatedEmployeeResponse, AppError> {
-    let temporary_password = Uuid::new_v4().simple().to_string();
-    let password_hash = pwhash::bcrypt::hash(&temporary_password).map_err(|e| {
-        tracing::error!("Failed to hash temporary password: {e}");
-        AppError::HashFailure
-    })?;
-
-    let employee = sqlx::query_as!(
+) -> Result<EmployeeResponse, AppError> {
+    sqlx::query_as!(
         EmployeeResponse,
         r#"
-            INSERT INTO employees (first_name, 
-                                    last_name, 
-                                    job_title, 
-                                    division_id, 
-                                    employment_type, 
-                                    location_id, 
-                                    manager_unid, 
-                                    email,
-                                    password,
-                                    role)
-            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
-            RETURNING unid AS employee_unid, 
-                        first_name, 
-                        last_name, 
-                        job_title, 
-                        division_id, 
-                        employment_type AS "employment_type!: EmploymentType", 
-                        location_id, 
-                        manager_unid, 
-                        email,
-                        role AS "role!: EmployeeRole"
-            "#,
+            INSERT INTO employees (first_name, last_name, job_title, division_id,
+                                   employment_type, location_id, manager_unid, email, role)
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+            RETURNING unid AS employee_unid, first_name, last_name, job_title, division_id,
+                      employment_type AS "employment_type!: EmploymentType",
+                      location_id, manager_unid, email, role AS "role!: EmployeeRole"
+        "#,
         dto.first_name,
         dto.last_name,
         dto.job_title,
@@ -119,17 +97,30 @@ pub async fn create(
         dto.location_id,
         dto.manager_unid,
         dto.email,
-        password_hash,
         dto.role as EmployeeRole
     )
-    .fetch_one(&ctx.pool)
+    .fetch_one(&mut *conn)
     .await
-    .map_err(duplicate_email_or_db)?;
+    .map_err(duplicate_email_or_db)
+}
 
-    Ok(CreatedEmployeeResponse {
-        employee,
-        temporary_password,
-    })
+/// Stores a set-password token (hashed) valid for 24 hours. Returns its id.
+pub async fn create_set_password_token(
+    conn: &mut PgConnection,
+    employee_unid: Uuid,
+    token_hash: &str,
+) -> Result<i64, AppError> {
+    Ok(sqlx::query_scalar!(
+        r#"
+            INSERT INTO employee_tokens (employee_unid, purpose, token_hash, expires_at)
+            VALUES ($1, 'set_password', $2, now() + interval '24 hours')
+            RETURNING id
+        "#,
+        employee_unid,
+        token_hash
+    )
+    .fetch_one(&mut *conn)
+    .await?)
 }
 
 pub async fn update(

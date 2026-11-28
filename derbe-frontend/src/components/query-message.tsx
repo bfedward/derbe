@@ -4,7 +4,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 export function ErrorAlert({ error }: { error: Error }) {
   return (
     <Alert variant="destructive">
-      <AlertTitle>Something went wrong</AlertTitle>
+      <AlertTitle>Something went wrong!</AlertTitle>
       <AlertDescription>{error.message}</AlertDescription>
     </Alert>
   );

@@ -114,3 +114,9 @@ select,
 textarea {
   font: inherit;
 }
+
+/* Edge adds its own show-password button; PasswordInput has one already. */
+input::-ms-reveal,
+input::-ms-clear {
+  display: none;
+}

@@ -7,6 +7,7 @@ import { z } from "zod";
 import { login } from "@/api";
 import { PageHeading } from "@/components/page-heading";
 import { ErrorAlert } from "@/components/query-message";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import {
@@ -18,8 +19,10 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
+import { useFlashMessage } from "@/lib/flash-message";
 import { derbeKeys } from "@/query-keys";
 import { ROUTES } from "@/routes";
+import { PasswordInput } from "@/components/password-input";
 
 const loginFormSchema = z.object({
   email: z.string().trim().min(1, "Email required."),
@@ -32,6 +35,7 @@ export function LoginPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const queryClient = useQueryClient();
+  const message = useFlashMessage();
 
   const form = useForm<LoginFormValues>({
     resolver: zodResolver(loginFormSchema),
@@ -53,9 +57,13 @@ export function LoginPage() {
   return (
     <>
       <PageHeading title="Login" />
-
       <Card>
         <CardContent className="pt-6">
+          {message && (
+            <Alert className="mb-5" role="status">
+              <AlertDescription>{message}</AlertDescription>
+            </Alert>
+          )}
           <Form {...form}>
             <form
               className="grid max-w-2xl gap-5"
@@ -82,7 +90,7 @@ export function LoginPage() {
                   <FormItem>
                     <FormLabel>Password</FormLabel>
                     <FormControl>
-                      <Input type="password" {...field} />
+                      <PasswordInput autoComplete="current-password" {...field} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>

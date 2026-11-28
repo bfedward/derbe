@@ -226,7 +226,7 @@ export function LeaveRequestProfilePage() {
                   <FormItem>
                     <FormLabel>Notes</FormLabel>
                     <FormControl>
-                      <Textarea placeholder="Notes..." {...field} />
+                      <Textarea placeholder="Notes..." autoComplete="off" {...field} />
                     </FormControl>
                     <FormDescription>Optional</FormDescription>
                     <FormMessage />

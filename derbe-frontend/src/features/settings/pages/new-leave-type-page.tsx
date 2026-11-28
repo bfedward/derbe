@@ -78,6 +78,7 @@ export function NewLeaveTypePage() {
           <Form {...form}>
             <form
               className="grid max-w-2xl gap-5"
+              autoComplete="off"
               onSubmit={form.handleSubmit((values) => mutation.mutate(values))}
             >
               <RHFField
@@ -87,7 +88,7 @@ export function NewLeaveTypePage() {
                   <FormItem>
                     <FormLabel>Name</FormLabel>
                     <FormControl>
-                      <Input {...field} />
+                      <Input autoComplete="off" {...field} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>

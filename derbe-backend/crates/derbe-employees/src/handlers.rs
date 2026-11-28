@@ -17,7 +17,7 @@ use validator::Validate;
 use crate::{
     dto::{
         request::{EmployeeCreate, EmployeeUpdate},
-        response::{CreatedEmployeeResponse, EmployeeDetailsResponse, EmployeeResponse},
+        response::{EmployeeDetailsResponse, EmployeeResponse},
     },
     permission::{self, EmployeePermission},
     service,
@@ -55,13 +55,13 @@ pub async fn create_employee(
     Extension(user): Extension<AuthenticatedUser>,
     State(state): State<AppState>,
     Json(input): Json<EmployeeCreate>,
-) -> Result<(StatusCode, Json<CreatedEmployeeResponse>), AppError> {
+) -> Result<(StatusCode, Json<EmployeeResponse>), AppError> {
     permission::authorize_create(&user, &input)?;
     input
         .validate()
         .map_err(AppError::RequestValidationFailed)?;
 
-    let employee = service::create(input, &state).await?;
+    let employee = service::create(input, user.unid, &state).await?;
 
     Ok((StatusCode::CREATED, Json(employee)))
 }

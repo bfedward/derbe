@@ -6,7 +6,7 @@ use derbe_core::model::EmployeeRole;
 
 pub struct LoginCredentials {
     pub unid: Uuid,
-    pub password: String,
+    pub password: Option<String>,
 }
 
 #[derive(Debug, Serialize, TS)]
