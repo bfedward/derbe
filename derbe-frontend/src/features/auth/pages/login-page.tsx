@@ -6,6 +6,7 @@ import { z } from "zod";
 
 import { login } from "@/api";
 import { PageHeading } from "@/components/page-heading";
+import { PasswordInput } from "@/components/password-input";
 import { ErrorAlert } from "@/components/query-message";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -22,7 +23,6 @@ import { Input } from "@/components/ui/input";
 import { useFlashMessage } from "@/lib/flash-message";
 import { derbeKeys } from "@/query-keys";
 import { ROUTES } from "@/routes";
-import { PasswordInput } from "@/components/password-input";
 
 const loginFormSchema = z.object({
   email: z.string().trim().min(1, "Email required."),

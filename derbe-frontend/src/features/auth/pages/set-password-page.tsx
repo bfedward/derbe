@@ -7,6 +7,7 @@ import { z } from "zod";
 
 import { setPassword } from "@/api";
 import { PageHeading } from "@/components/page-heading";
+import { PasswordInput } from "@/components/password-input";
 import { ErrorAlert } from "@/components/query-message";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -20,7 +21,6 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { ROUTES } from "@/routes";
-import { PasswordInput } from "@/components/password-input";
 
 // Must match SetPasswordRequest's validation in the backend. bcrypt only uses
 // the first 72 bytes, so the backend refuses longer passwords.
