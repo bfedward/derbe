@@ -339,9 +339,11 @@ async fn the_token_is_removed_from_an_invitation_once_it_is_sent() {
     );
 
     // The email itself did carry the link.
-    let requests = fake.requests.lock().unwrap();
-    let html = requests[0].body["html"].as_str().unwrap();
-    assert!(html.contains(&format!("https://derbe.test/set-password#token={token}")));
+    {
+        let requests = fake.requests.lock().unwrap();
+        let html = requests[0].body["html"].as_str().unwrap();
+        assert!(html.contains(&format!("https://derbe.test/set-password#token={token}")));
+    }
 
     cleanup_test_app(app).await;
 }

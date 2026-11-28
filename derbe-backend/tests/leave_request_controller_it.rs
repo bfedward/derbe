@@ -33,12 +33,8 @@ async fn create_leave_request_fails_with_unknown_employee() {
 
     assert_eq!(response.status(), StatusCode::NOT_FOUND);
 
-    // Print the response headers
-    println!("Response headers: {:#?}", response.headers());
-
     // Print the raw response text
     let response_text = response.text().await.expect("Failed to get response text");
-    println!("Response text: {}", response_text);
 
     // Attempt to parse the response as JSON
     let error_message: serde_json::Value =

@@ -87,10 +87,8 @@ async fn get_employees() {
     let (_admin, client) =
         test_helpers::login_as(&app, derbe_core::model::EmployeeRole::Admin).await;
 
-    println!("{}", &app.address);
-
     let response = client
-        .get(format!("{}/employees", &app.address))
+        .get(format!("{}/employees", app.address))
         .send()
         .await
         .expect("Failed to get employees");

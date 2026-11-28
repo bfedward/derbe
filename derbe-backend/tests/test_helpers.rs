@@ -50,7 +50,7 @@ pub async fn spawn_app() -> TestApp {
     // Create a shutdown channel
     let (shutdown_tx, shutdown_rx) = oneshot::channel::<()>();
 
-    let _ = tokio::spawn(async {
+    tokio::spawn(async {
         axum::serve(listener, app)
             .with_graceful_shutdown(async {
                 shutdown_rx.await.ok();
@@ -60,7 +60,7 @@ pub async fn spawn_app() -> TestApp {
     });
 
     TestApp {
-        address: format!("http://{}", address.to_string()),
+        address: format!("http://{}", address),
         ctx,
         shutdown_tx: Some(shutdown_tx),
         db_name,
