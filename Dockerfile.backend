@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 # derbe-backend: axum + sqlx API. Builds with SQLX_OFFLINE=true, so derbe-backend/.sqlx must be current
-# (`cd derbe-backend && cargo sqlx prepare -- --all-targets`).
+# (`cd derbe-backend && cargo sqlx prepare --workspace -- --all-targets`).
 
 FROM lukemathwalker/cargo-chef:latest-rust-1.99.1-bookworm AS chef
 WORKDIR /app

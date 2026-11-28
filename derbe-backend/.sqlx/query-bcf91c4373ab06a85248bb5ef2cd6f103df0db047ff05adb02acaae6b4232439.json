@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            INSERT INTO employee_tokens (employee_unid, purpose, token_hash, expires_at)\n            VALUES ($1, 'set_password', $2, now() + interval '24 hours')\n            RETURNING id\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "bcf91c4373ab06a85248bb5ef2cd6f103df0db047ff05adb02acaae6b4232439"
+}

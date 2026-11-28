@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE employee_tokens SET used_at = now()\n         WHERE employee_unid = $1 AND purpose = 'set_password' AND used_at IS NULL",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "e9fae0d1c220ea58c01a47c95f78bf7569d5048f51ff3990ff72bc011cef5bf9"
+}

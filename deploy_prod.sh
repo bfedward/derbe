@@ -199,11 +199,11 @@ elif [ "$BACKEND_UNCHANGED" = "true" ]; then
 else
     echo "🗄️  Checking SQLx offline data (derbe-backend)..."
     # Needs the live database: unset SQLX_OFFLINE for this step only.
-    if SQLX_OFFLINE=false timed preflight "sqlx prepare --check" derbe-backend cargo sqlx prepare --check -- --all-targets; then
+    if SQLX_OFFLINE=false timed preflight "sqlx prepare --check" derbe-backend cargo sqlx prepare --workspace --check -- --all-targets; then
         echo "✅ SQLx offline data is up to date"
     elif [ "$TREE_CLEAN" = "true" ]; then
         echo "⚠️  SQLx offline data is stale, refreshing..."
-        SQLX_OFFLINE=false timed preflight "sqlx prepare (refresh)" derbe-backend cargo sqlx prepare -- --all-targets
+        SQLX_OFFLINE=false timed preflight "sqlx prepare (refresh)" derbe-backend cargo sqlx prepare --workspace -- --all-targets
         if [ -n "$(git status --porcelain -- derbe-backend/.sqlx)" ]; then
             echo "📝 .sqlx files changed, committing and pushing..."
             git add derbe-backend/.sqlx/
@@ -212,7 +212,7 @@ else
         fi
         echo "✅ SQLx offline data refreshed"
     else
-        echo "❌ SQLx offline data is stale. Run: cd derbe-backend && cargo sqlx prepare -- --all-targets"
+        echo "❌ SQLx offline data is stale. Run: cd derbe-backend && cargo sqlx prepare --workspace -- --all-targets"
         exit 1
     fi
 fi

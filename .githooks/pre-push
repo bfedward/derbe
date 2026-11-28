@@ -62,7 +62,7 @@ run_rustfmt() {
 
 # Needs the local database. Fails with the fix command instead of clippy's "no cached data".
 run_sqlx_check() {
-  (cd derbe-backend && SQLX_OFFLINE=false cargo sqlx prepare --check -- --all-targets) || {
+  (cd derbe-backend && SQLX_OFFLINE=false cargo sqlx prepare --workspace --check -- --all-targets) || {
     echo "pre-push: SQLx offline data is stale. Run: pnpm sqlx:prepare, then commit derbe-backend/.sqlx" >&2
     return 1
   }

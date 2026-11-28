@@ -135,7 +135,7 @@ UPDATE email_outbox SET attempt_count = 0, next_attempt_at = now(), last_error =
 
 ## Changing SQL queries
 
-The Docker and CI builds compile with `SQLX_OFFLINE=true`. After changing a `query_as!` query or a migration, run `pnpm sqlx:prepare` (or `cd derbe-backend` && `cargo sqlx prepare -- --all-targets`) and commit .sqlx. The pre-push hook checks this when Postgres is running.
+The Docker and CI builds compile with `SQLX_OFFLINE=true`. After changing a `query_as!` query or a migration, run `pnpm sqlx:prepare` (or `cd derbe-backend && cargo sqlx prepare --workspace -- --all-targets`) and commit `derbe-backend/.sqlx`. The pre-push hook checks this when Postgres is running.
 
 ## CI overview
 

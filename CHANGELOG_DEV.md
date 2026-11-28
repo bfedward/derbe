@@ -4,6 +4,8 @@ Internal development history for Derbe. Not user-facing.
 
 ## [Unreleased]
 
+- Fixed SQLx offline data after the split into workspace crates: cargo sqlx prepare only looked at the top-level package, which has no queries, so it emptied .sqlx and offline builds (pre-push clippy, CI, Docker) failed with 'no cached data for this query'. pnpm sqlx:prepare, the pre-push check and deploy_prod.sh now use --workspace.
+
 - Tests for the employee invitation flow (employee_invite_it.rs): one invitation per new employee with a 64-character token, no password and no login until it's set, only the token's SHA-256 is stored, employee and token roll back with the email, setting a password works once and verifies the email, expired, reused and made-up tokens all get the same 400, and passwords outside 12–72 characters are refused without using up the link. Worker test that the token is removed from the outbox once sent; render tests for the invite link and escaping. Fixed create_employee in the test helpers, which still read the old { employee, temporary_password } response.
 
 - Added PasswordInput, a password field with a show/hide button, used on the set-password and login pages. It passes FormControl's id and ARIA attributes to the inner input, so labels and error messages stay linked. Edge's built-in reveal button is hidden so it doesn't appear twice.

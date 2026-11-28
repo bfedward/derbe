@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE email_outbox\n             SET sent_at = now(), locked_until = NULL, last_error = NULL,\n                 payload = payload - 'token'\n             WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "5a2a23bea713370f6deb7c819a66e2b991d9aa0920ca3aa448be227bd9160eff"
+}
