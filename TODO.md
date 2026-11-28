@@ -8,7 +8,7 @@
 - "Forgot my password" link on login screen -> sends email for password reset??
 - Frontend: hide buttons and links depending on the current user's role. E.g. don't let a regular user create employees.
 
-- Don't show the "More Info Required", "Reject" and "Accept" butt
+
 - a manager can move a report to another team.
 - a regular user can't open their own details, but they can save changes to them through the API, including their own manager_unid, division_id and email.
 - Employee could be promoted to manager?

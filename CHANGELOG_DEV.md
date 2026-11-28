@@ -4,6 +4,24 @@ Internal development history for Derbe. Not user-facing.
 
 ## [Unreleased]
 
+- The leave request page is now a read-only details page. Employee, leave type, dates, half-day option, duration and notes are shown as text instead of form fields that looked editable, and the Submit button is gone. Cancel is now labelled Back and returns to Team Leave for whoever can decide the request, or My Leave for everyone else. Which buttons appear depends on who is viewing:
+  - The employee sees Cancel request (with an inline "Yes, cancel it" / "Keep it" confirmation) while the request is Pending or More Info Required, and Re-submit while it's More Info Required. Re-submit sends the request back to Pending, so it shows up on the manager's Team Leave again.
+  - An admin, or the employee's manager, sees Accept and Reject on an undecided request, and More Info Required while it's Pending. Nobody sees decision buttons on their own request.
+  - Once a request is accepted, rejected or cancelled, only Back is shown.
+  - Status changes send the request's existing notes back unchanged, because the status endpoint overwrites `notes` and would otherwise wipe the employee's.
+
+- `GET /leaveRequests/{id}` now returns `can_decide`, `can_cancel` and `can_resubmit`, worked out from the logged-in user, so the page's buttons always match what the API allows. `can_decide` uses `authorize_approve` and is false on the user's own request. `can_cancel` and `can_resubmit` are only true for the employee.
+
+- Fixed who may make each status change in `PUT /leaveRequests/{id}/status`. Cancelled, Rejected and More Info Required all went through `authorize_reject`, which let an employee reject their own request or mark it as More Info Required, and gave a manager 403 when cancelling their own request. Now only the employee may cancel or re-submit their request, and only an admin or the employee's manager may accept, reject or ask for more information, never on their own request. Removed `authorize_reject` and `LeaveRequestPermission::Reject`, which nothing used any more.
+
+- `PUT /leaveRequests/{id}` now returns 400 unless the request is More Info Required. Previously a pending request could still be edited through the API after the page stopped offering it.
+
+- My Leave now shows all of the employee's requests for the year, whatever their status or leave type. `getMyLeave` always sent `leave_statuses: ["Pending"]` and `leave_type_ids: [1, 5]`, so More Info Required requests were hidden and the employee had no way to see what their manager was asking for. Accepted, rejected and cancelled requests and other leave types were hidden too. Both filters in `MyLeaveRequest` are now optional (`null` means all), ready for filters on the page later. A request now appears if it overlaps the year, so leave spanning New Year shows in both years instead of neither. Each row's pencil icon is now an eye icon labelled 'View leave request'.
+
+- Tests in `permissions_it.rs`: the employee re-submits their More Info Required request, but their manager and an admin get 403; an employee gets 403 rejecting their own request or marking it as More Info Required; a manager can cancel their own request but not a report's; the details flags for the employee, their manager and an admin, while pending, while More Info Required, and once accepted; editing a pending request returns 400.
+
+- Fixed picking a single day in the leave request form's date range calendar: the first click now selects that day on its own, and a second click completes the range (swapping the dates if the second is earlier) and closes the calendar.
+
 - Fixed SQLx offline data after the split into workspace crates: cargo sqlx prepare only looked at the top-level package, which has no queries, so it emptied .sqlx and offline builds (pre-push clippy, CI, Docker) failed with 'no cached data for this query'. pnpm sqlx:prepare, the pre-push check and deploy_prod.sh now use --workspace.
 
 - Tests for the employee invitation flow (employee_invite_it.rs): one invitation per new employee with a 64-character token, no password and no login until it's set, only the token's SHA-256 is stored, employee and token roll back with the email, setting a password works once and verifies the email, expired, reused and made-up tokens all get the same 400, and passwords outside 12–72 characters are refused without using up the link. Worker test that the token is removed from the outbox once sent; render tests for the invite link and escaping. Fixed create_employee in the test helpers, which still read the old { employee, temporary_password } response.

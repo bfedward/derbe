@@ -189,8 +189,8 @@ pub struct AllLeaveRequest {
 #[derive(Debug, Deserialize, TS)]
 #[ts(export)]
 pub struct MyLeaveRequest {
-    pub leave_type_ids: Vec<i32>,
-    pub leave_statuses: Vec<LeaveStatus>,
+    pub leave_type_ids: Option<Vec<i32>>,
+    pub leave_statuses: Option<Vec<LeaveStatus>>,
     pub date_from: NaiveDate,
     pub date_to: NaiveDate,
 }

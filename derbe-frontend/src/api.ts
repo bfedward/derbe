@@ -10,7 +10,6 @@ import type { LeaveRequestCreate } from "@/bindings/LeaveRequestCreate";
 import type { LeaveRequestResponse } from "@/bindings/LeaveRequestResponse";
 import type { LeaveRequestStatusUpdate } from "@/bindings/LeaveRequestStatusUpdate";
 import type { LeaveRequestUpdate } from "@/bindings/LeaveRequestUpdate";
-import type { LeaveStatus } from "@/bindings/LeaveStatus";
 import type { LeaveTypeCreate } from "@/bindings/LeaveTypeCreate";
 import type { LeaveTypeResponse } from "@/bindings/LeaveTypeResponse";
 import type { LocationResponse } from "@/bindings/LocationResponse";
@@ -51,9 +50,6 @@ const API_PATHS = {
   leaveTypes: "/leaveTypes",
   locations: "/locations",
 } as const;
-
-export const DEFAULT_LEAVE_TYPE_IDS = [1, 5] as const;
-export const DEFAULT_LEAVE_STATUSES: LeaveStatus[] = ["Pending"];
 
 export class ApiError extends Error {
   constructor(
@@ -182,8 +178,8 @@ export function createLeaveType(input: LeaveTypeCreate) {
 
 export function getMyLeave(year: number, signal?: AbortSignal) {
   const input: MyLeaveRequest = {
-    leave_type_ids: [...DEFAULT_LEAVE_TYPE_IDS],
-    leave_statuses: DEFAULT_LEAVE_STATUSES,
+    leave_type_ids: null,
+    leave_statuses: null,
     date_from: `${year}-01-01`,
     date_to: `${year}-12-31`,
   };

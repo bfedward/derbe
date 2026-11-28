@@ -121,18 +121,7 @@ async fn validate_status_update_rules(
     let existing_entity = get_by_id(id, ctx).await?;
     let employee = employees::service::get_by_id(existing_entity.employee_unid, ctx).await?;
 
-    let leave_status_state_change_ok: bool = matches!(
-        (&existing_entity.leave_status, &dto.leave_status),
-        (LeaveStatus::Pending, _)
-            | (LeaveStatus::MoreInfoReq, LeaveStatus::Pending)
-            | (LeaveStatus::MoreInfoReq, LeaveStatus::MoreInfoReq)
-            | (LeaveStatus::MoreInfoReq, LeaveStatus::Cancelled)
-            | (LeaveStatus::Cancelled, LeaveStatus::Cancelled)
-            | (LeaveStatus::Rejected, LeaveStatus::Rejected)
-            | (LeaveStatus::Accepted, LeaveStatus::Accepted)
-    );
-
-    if !leave_status_state_change_ok {
+    if !&existing_entity.leave_status.can_become(dto.leave_status) {
         return Err(AppError::ValidationFailed(format!(
             "Cannot move from {} to {}",
             existing_entity.leave_status, dto.leave_status

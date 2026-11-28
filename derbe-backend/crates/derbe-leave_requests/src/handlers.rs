@@ -6,7 +6,7 @@ use axum::{
 use derbe_core::{
     access_control::{authorize, authorize_on},
     error::AppError,
-    model::LeaveStatus::{Accepted, Pending},
+    model::LeaveStatus::{Accepted, Cancelled, MoreInfoReq, Pending, Rejected},
     session::AuthenticatedUser,
     state::AppState,
 };
@@ -24,7 +24,7 @@ use crate::{
             TeamLeaveResponse,
         },
     },
-    permission::{LeaveRequestPermission, authorize_approve, authorize_reject},
+    permission::{LeaveRequestPermission, authorize_approve},
     service,
 };
 
@@ -65,10 +65,21 @@ pub async fn get_leave_request(
     let target = employees::service::get_access_by_id(leave_request.employee_unid, &state).await?;
     authorize_on(&user, &target, LeaveRequestPermission::View)?;
     let names = service::get_names(id, &state).await?;
+
+    // Only an undecided request can be decided or cancelled from this page.
+    let undecided = matches!(leave_request.leave_status, Pending | MoreInfoReq);
+    let is_own = user.unid == target.unid;
+    let can_decide = undecided && !is_own && authorize_approve(&user, &target).is_ok();
+    let can_cancel = undecided && is_own;
+    let can_resubmit = is_own && leave_request.leave_status == MoreInfoReq;
+
     Ok(Json(LeaveRequestDetailsResponse {
         request: leave_request.into(),
         employee_name: names.employee_name,
         leave_type: names.leave_type,
+        can_decide,
+        can_cancel,
+        can_resubmit,
     }))
 }
 
@@ -95,6 +106,11 @@ pub async fn update_leave_request(
     let leave_request = service::get_by_id(id, &state).await?;
     let target = employees::service::get_access_by_id(leave_request.employee_unid, &state).await?;
     authorize_on(&user, &target, LeaveRequestPermission::Update)?;
+    if leave_request.leave_status != MoreInfoReq {
+        return Err(AppError::ValidationFailed(
+            "Only a request waiting for more information can be changed.".to_owned(),
+        ));
+    }
     input
         .validate()
         .map_err(AppError::RequestValidationFailed)?;
@@ -116,11 +132,15 @@ pub async fn update_leave_request_status(
         )));
     }
     let target = employees::service::get_access_by_id(leave_request.employee_unid, &state).await?;
+    let is_own = user.unid == target.unid;
 
     match input.leave_status {
-        Pending => authorize_on(&user, &target, LeaveRequestPermission::Update)?,
-        Accepted => authorize_approve(&user, &target)?,
-        _ => authorize_reject(&user, &target)?,
+        // Only the employee withdraws or re-submits their own request.
+        Pending | Cancelled if is_own => {}
+        Pending | Cancelled => return Err(AppError::Forbidden),
+        // Deciding is for an admin or the employee's manager, never on their own request.
+        Accepted | Rejected | MoreInfoReq if !is_own => authorize_approve(&user, &target)?,
+        Accepted | Rejected | MoreInfoReq => return Err(AppError::Forbidden),
     }
 
     let leave_request = service::update_leave_request_status(id, input, user.unid, &state).await?;

@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { Pencil, Plus } from "lucide-react";
+import { Eye, Plus } from "lucide-react";
 import { Link } from "react-router-dom";
 import { myLeaveQueryOptions } from "@/api";
 import { PageHeading } from "@/components/page-heading";
@@ -63,11 +63,11 @@ export function MyLeavePage() {
                     <Button
                       size="icon"
                       variant="ghost"
-                      aria-label="Edit leave request"
+                      aria-label="View leave request"
                       asChild
                     >
                       <Link to={ROUTES.leaveRequest(leave.leave_request_id)}>
-                        <Pencil />
+                        <Eye />
                       </Link>
                     </Button>
                   </TableCell>

@@ -36,7 +36,7 @@ pub async fn list(ctx: &AppState) -> Result<Vec<LeaveTypeResponse>, AppError> {
 }
 
 pub async fn create(dto: LeaveTypeCreate, ctx: &AppState) -> Result<LeaveTypeResponse, AppError> {
-    Ok(sqlx::query_as!(
+    sqlx::query_as!(
         LeaveTypeResponse,
         r#"
             INSERT INTO leave_types (name, 
@@ -66,7 +66,7 @@ pub async fn create(dto: LeaveTypeCreate, ctx: &AppState) -> Result<LeaveTypeRes
     )
     .fetch_one(&ctx.pool)
     .await
-    .map_err(|error| AppError::duplicate_name_or_db(error, ENTITY))?)
+    .map_err(|error| AppError::duplicate_name_or_db(error, ENTITY))
 }
 
 pub async fn update(

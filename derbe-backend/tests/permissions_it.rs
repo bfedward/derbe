@@ -491,3 +491,232 @@ async fn manager_can_view_a_reports_leave_request_but_not_a_strangers() {
 
     cleanup_test_app(app).await;
 }
+
+// Leave request status changes: who may make each one
+
+/// Sets the status as `client` and checks it worked, for arranging a test.
+async fn set_status(app: &TestApp, client: &Client, id: &Value, status: &str) {
+    let response = put_status(client, app, id, status).await;
+    let code = response.status();
+    let body = response.text().await.unwrap();
+    assert_eq!(code, StatusCode::OK, "setting {status}: {body}");
+}
+
+/// The details response for a leave request, as `client` sees it.
+async fn leave_details(app: &TestApp, client: &Client, id: &Value) -> Value {
+    let response = client
+        .get(format!("{}/leaveRequests/{}", app.address, id))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    get_response_body_as_json(response).await
+}
+
+#[tokio::test]
+async fn employee_resubmits_their_more_info_required_request() {
+    let app = spawn_app().await;
+    let (_admin, admin_client) = login_as(&app, Admin).await;
+    let leave_type = create_leave_type("Annual", &admin_client, &app).await;
+    let boss = seed_employee(&app, "Boss", Manager, None).await;
+    let report = seed_employee(&app, "Report", RegularUser, Some(boss.unid)).await;
+    let boss_client = login_client(&app, &boss).await;
+    let report_client = login_client(&app, &report).await;
+
+    let leave = pending_leave_request(&app, &admin_client, report.unid, &leave_type["id"]).await;
+    set_status(&app, &boss_client, &leave["id"], "MoreInfoReq").await;
+
+    let response = put_status(&report_client, &app, &leave["id"], "Pending").await;
+
+    assert_eq!(response.status(), StatusCode::OK);
+    let body = get_response_body_as_json(response).await;
+    assert_eq!(body["leave_status"], "Pending");
+
+    cleanup_test_app(app).await;
+}
+
+#[tokio::test]
+async fn only_the_employee_can_resubmit_their_request() {
+    let app = spawn_app().await;
+    let (_admin, admin_client) = login_as(&app, Admin).await;
+    let leave_type = create_leave_type("Annual", &admin_client, &app).await;
+    let boss = seed_employee(&app, "Boss", Manager, None).await;
+    let report = seed_employee(&app, "Report", RegularUser, Some(boss.unid)).await;
+    let boss_client = login_client(&app, &boss).await;
+
+    let leave = pending_leave_request(&app, &admin_client, report.unid, &leave_type["id"]).await;
+    set_status(&app, &boss_client, &leave["id"], "MoreInfoReq").await;
+
+    for (who, client) in [("their manager", &boss_client), ("an admin", &admin_client)] {
+        let response = put_status(client, &app, &leave["id"], "Pending").await;
+        assert_eq!(
+            response.status(),
+            StatusCode::FORBIDDEN,
+            "{who} re-submitting"
+        );
+    }
+
+    cleanup_test_app(app).await;
+}
+
+#[tokio::test]
+async fn employee_cannot_decide_their_own_leave_request() {
+    let app = spawn_app().await;
+    let (_admin, admin_client) = login_as(&app, Admin).await;
+    let leave_type = create_leave_type("Annual", &admin_client, &app).await;
+    let (user, client) = login_as(&app, RegularUser).await;
+
+    let leave = pending_leave_request(&app, &admin_client, user.unid, &leave_type["id"]).await;
+
+    for status in ["Rejected", "MoreInfoReq"] {
+        let response = put_status(&client, &app, &leave["id"], status).await;
+        assert_eq!(response.status(), StatusCode::FORBIDDEN, "setting {status}");
+    }
+
+    cleanup_test_app(app).await;
+}
+
+#[tokio::test]
+async fn manager_can_cancel_their_own_pending_request() {
+    let app = spawn_app().await;
+    let (_admin, admin_client) = login_as(&app, Admin).await;
+    let leave_type = create_leave_type("Annual", &admin_client, &app).await;
+    let (manager, manager_client) = login_as(&app, Manager).await;
+
+    let leave = pending_leave_request(&app, &admin_client, manager.unid, &leave_type["id"]).await;
+    let response = put_status(&manager_client, &app, &leave["id"], "Cancelled").await;
+
+    assert_eq!(response.status(), StatusCode::OK);
+
+    cleanup_test_app(app).await;
+}
+
+#[tokio::test]
+async fn manager_cannot_cancel_a_reports_request() {
+    let app = spawn_app().await;
+    let (_admin, admin_client) = login_as(&app, Admin).await;
+    let leave_type = create_leave_type("Annual", &admin_client, &app).await;
+    let boss = seed_employee(&app, "Boss", Manager, None).await;
+    let report = seed_employee(&app, "Report", RegularUser, Some(boss.unid)).await;
+    let boss_client = login_client(&app, &boss).await;
+
+    let leave = pending_leave_request(&app, &admin_client, report.unid, &leave_type["id"]).await;
+    let response = put_status(&boss_client, &app, &leave["id"], "Cancelled").await;
+
+    assert_eq!(response.status(), StatusCode::FORBIDDEN);
+
+    cleanup_test_app(app).await;
+}
+
+// Leave request details: what the logged-in user may do
+
+#[tokio::test]
+async fn details_say_who_can_decide_and_who_can_cancel() {
+    let app = spawn_app().await;
+    let (_admin, admin_client) = login_as(&app, Admin).await;
+    let leave_type = create_leave_type("Annual", &admin_client, &app).await;
+    let boss = seed_employee(&app, "Boss", Manager, None).await;
+    let report = seed_employee(&app, "Report", RegularUser, Some(boss.unid)).await;
+    let boss_client = login_client(&app, &boss).await;
+    let report_client = login_client(&app, &report).await;
+
+    let leave = pending_leave_request(&app, &admin_client, report.unid, &leave_type["id"]).await;
+
+    // (who, client, can_decide, can_cancel) while the request is pending.
+    for (who, client, can_decide, can_cancel) in [
+        ("the employee", &report_client, false, true),
+        ("their manager", &boss_client, true, false),
+        ("an admin", &admin_client, true, false),
+    ] {
+        let details = leave_details(&app, client, &leave["id"]).await;
+        assert_eq!(details["can_decide"], can_decide, "{who}: can_decide");
+        assert_eq!(details["can_cancel"], can_cancel, "{who}: can_cancel");
+        assert_eq!(details["can_resubmit"], false, "{who}: can_resubmit");
+    }
+
+    cleanup_test_app(app).await;
+}
+
+#[tokio::test]
+async fn details_offer_resubmit_only_to_the_employee_while_more_info_is_required() {
+    let app = spawn_app().await;
+    let (_admin, admin_client) = login_as(&app, Admin).await;
+    let leave_type = create_leave_type("Annual", &admin_client, &app).await;
+    let boss = seed_employee(&app, "Boss", Manager, None).await;
+    let report = seed_employee(&app, "Report", RegularUser, Some(boss.unid)).await;
+    let boss_client = login_client(&app, &boss).await;
+    let report_client = login_client(&app, &report).await;
+
+    let leave = pending_leave_request(&app, &admin_client, report.unid, &leave_type["id"]).await;
+    set_status(&app, &boss_client, &leave["id"], "MoreInfoReq").await;
+
+    let employee_view = leave_details(&app, &report_client, &leave["id"]).await;
+    assert_eq!(employee_view["can_resubmit"], true);
+    assert_eq!(employee_view["can_cancel"], true);
+
+    let manager_view = leave_details(&app, &boss_client, &leave["id"]).await;
+    assert_eq!(manager_view["can_resubmit"], false);
+    assert_eq!(manager_view["can_decide"], true);
+
+    cleanup_test_app(app).await;
+}
+
+#[tokio::test]
+async fn details_offer_nothing_once_the_request_is_accepted() {
+    let app = spawn_app().await;
+    let (_admin, admin_client) = login_as(&app, Admin).await;
+    let leave_type = create_leave_type("Annual", &admin_client, &app).await;
+    let boss = seed_employee(&app, "Boss", Manager, None).await;
+    let report = seed_employee(&app, "Report", RegularUser, Some(boss.unid)).await;
+    let boss_client = login_client(&app, &boss).await;
+    let report_client = login_client(&app, &report).await;
+
+    let leave = pending_leave_request(&app, &admin_client, report.unid, &leave_type["id"]).await;
+    set_status(&app, &boss_client, &leave["id"], "Accepted").await;
+
+    for (who, client) in [
+        ("the employee", &report_client),
+        ("their manager", &boss_client),
+        ("an admin", &admin_client),
+    ] {
+        let details = leave_details(&app, client, &leave["id"]).await;
+        for flag in ["can_decide", "can_cancel", "can_resubmit"] {
+            assert_eq!(details[flag], false, "{who}: {flag}");
+        }
+    }
+
+    cleanup_test_app(app).await;
+}
+
+#[tokio::test]
+async fn a_pending_leave_request_cannot_be_edited() {
+    let app = spawn_app().await;
+    let (_admin, admin_client) = login_as(&app, Admin).await;
+    let leave_type = create_leave_type("Annual", &admin_client, &app).await;
+    let (user, client) = login_as(&app, RegularUser).await;
+
+    let leave = pending_leave_request(&app, &admin_client, user.unid, &leave_type["id"]).await;
+
+    let response = client
+        .put(format!("{}/leaveRequests/{}", app.address, leave["id"]))
+        .json(&json!({
+            "employee_unid": user.unid,
+            "leave_type_id": leave_type["id"],
+            "values": {
+                "date_from": "2030-05-20",
+                "date_to": "2030-05-21",
+                "first_day_half": false,
+                "last_day_half": false,
+                "total_duration": 2.0,
+            },
+            "date_requested": "2030-05-11T13:48:48.739+00:00",
+            "notes": "Trying to change it",
+        }))
+        .send()
+        .await
+        .unwrap();
+
+    assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+
+    cleanup_test_app(app).await;
+}

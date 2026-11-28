@@ -34,7 +34,7 @@ pub async fn list(ctx: &AppState) -> Result<Vec<LocationResponse>, AppError> {
 }
 
 pub async fn create(dto: LocationCreate, ctx: &AppState) -> Result<LocationResponse, AppError> {
-    Ok(sqlx::query_as!(
+    sqlx::query_as!(
         LocationResponse,
         r#"
             INSERT INTO locations (name)
@@ -45,7 +45,7 @@ pub async fn create(dto: LocationCreate, ctx: &AppState) -> Result<LocationRespo
     )
     .fetch_one(&ctx.pool)
     .await
-    .map_err(|error| AppError::duplicate_name_or_db(error, ENTITY))?)
+    .map_err(|error| AppError::duplicate_name_or_db(error, ENTITY))
 }
 
 pub async fn update(

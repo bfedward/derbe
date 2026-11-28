@@ -50,25 +50,6 @@ pub fn authorize_approve(
     }
 }
 
-/// An admin, the manager of the employee, or the employee rejecting their own request.
-pub fn authorize_reject(
-    actor: &AuthenticatedUser,
-    employee: &EmployeeAccess,
-) -> Result<(), AppError> {
-    if !LeaveRequestPermission::Reject.is_granted_to(actor.role) {
-        return Err(AppError::Forbidden);
-    }
-
-    match actor.role {
-        EmployeeRole::Admin => Ok(()),
-        EmployeeRole::Manager if employee.manager_unid == Some(actor.unid) => Ok(()),
-        EmployeeRole::RegularUser if employee.unid == actor.unid => Ok(()),
-        EmployeeRole::Manager | EmployeeRole::RegularUser | EmployeeRole::Demo => {
-            Err(AppError::Forbidden)
-        }
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use uuid::Uuid;
@@ -130,15 +111,11 @@ mod tests {
         let report = user(EmployeeRole::RegularUser);
         let report_target = as_target(&report, Some(sam.unid));
         assert!(authorize_approve(&sam, &report_target).is_ok());
-        assert!(authorize_reject(&sam, &report_target).is_ok());
     }
 
     #[test]
     fn regular_user_can_reject_only_their_own_leave() {
         let alex = user(EmployeeRole::RegularUser);
-        let other = user(EmployeeRole::RegularUser);
-        assert!(authorize_reject(&alex, &as_target(&alex, None)).is_ok());
-        assert!(authorize_reject(&alex, &as_target(&other, None)).is_err());
         assert!(authorize_approve(&alex, &as_target(&alex, None)).is_err());
     }
 

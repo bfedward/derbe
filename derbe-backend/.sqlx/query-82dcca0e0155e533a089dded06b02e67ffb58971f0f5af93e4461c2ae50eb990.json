@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n            SELECT\n                lr.id AS \"leave_request_id\", \n                lt.name AS \"leave_type\",\n                lr.leave_status AS \"leave_status!: LeaveStatus\", \n                lr.date_from,\n                lr.date_to,\n                lr.total_duration\n            FROM\n                leave_requests lr\n            JOIN\n                leave_types lt ON lr.leave_type_id = lt.id\n            WHERE\n                employee_unid = $1\n                AND leave_type_id = ANY($2)\n                AND leave_status = ANY($3)\n                AND date_from BETWEEN $4 AND $5 \n                AND date_to BETWEEN $4 AND $5\n            ORDER BY lr.date_from DESC\n            ",
+  "query": "\n            SELECT\n                lr.id AS \"leave_request_id\", \n                lt.name AS \"leave_type\",\n                lr.leave_status AS \"leave_status!: LeaveStatus\", \n                lr.date_from,\n                lr.date_to,\n                lr.total_duration\n            FROM\n                leave_requests lr\n            JOIN\n                leave_types lt ON lr.leave_type_id = lt.id\n            WHERE\n                lr.employee_unid = $1\n                AND ($2::int[] IS NULL OR lr.leave_type_id = ANY($2))\n                AND ($3::valid_leave_statuses[] IS NULL OR lr.leave_status = ANY($3))\n                AND lr.date_from <= $5\n                AND lr.date_to >= $4\n            ORDER BY lr.date_from DESC\n            ",
   "describe": {
     "columns": [
       {
@@ -85,5 +85,5 @@
       false
     ]
   },
-  "hash": "389b84f9cf00ce8e8131e2c9c3d5232b1a5075c32124f11fa4018564bcf0cc8c"
+  "hash": "82dcca0e0155e533a089dded06b02e67ffb58971f0f5af93e4461c2ae50eb990"
 }

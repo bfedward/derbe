@@ -37,7 +37,7 @@ pub async fn create(
     create_dto: DivisionCreate,
     ctx: &AppState,
 ) -> Result<DivisionResponse, AppError> {
-    Ok(sqlx::query_as!(
+    sqlx::query_as!(
         DivisionResponse,
         r#"
             INSERT INTO divisions (name)
@@ -48,7 +48,7 @@ pub async fn create(
     )
     .fetch_one(&ctx.pool)
     .await
-    .map_err(|error| AppError::duplicate_name_or_db(error, ENTITY))?)
+    .map_err(|error| AppError::duplicate_name_or_db(error, ENTITY))
 }
 
 pub async fn update(

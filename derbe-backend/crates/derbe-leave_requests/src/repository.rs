@@ -286,16 +286,16 @@ pub async fn get_my_leave(
             JOIN
                 leave_types lt ON lr.leave_type_id = lt.id
             WHERE
-                employee_unid = $1
-                AND leave_type_id = ANY($2)
-                AND leave_status = ANY($3)
-                AND date_from BETWEEN $4 AND $5 
-                AND date_to BETWEEN $4 AND $5
+                lr.employee_unid = $1
+                AND ($2::int[] IS NULL OR lr.leave_type_id = ANY($2))
+                AND ($3::valid_leave_statuses[] IS NULL OR lr.leave_status = ANY($3))
+                AND lr.date_from <= $5
+                AND lr.date_to >= $4
             ORDER BY lr.date_from DESC
             "#,
         employee_unid,
-        &dto.leave_type_ids,
-        dto.leave_statuses as Vec<LeaveStatus>,
+        dto.leave_type_ids.as_deref(),
+        dto.leave_statuses as Option<Vec<LeaveStatus>>,
         dto.date_from,
         dto.date_to
     )

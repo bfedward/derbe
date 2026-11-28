@@ -29,6 +29,12 @@ pub struct LeaveRequestDetailsResponse {
     pub request: LeaveRequestResponse,
     pub employee_name: String,
     pub leave_type: String,
+    /// The logged-in user may accept, reject or ask for more information.
+    pub can_decide: bool,
+    /// The logged-in user is the employee and may cancel the request.
+    pub can_cancel: bool,
+    /// The logged-in user is the employee and may send the request back to their manager.
+    pub can_resubmit: bool,
 }
 
 #[derive(Serialize, Deserialize, TS)]

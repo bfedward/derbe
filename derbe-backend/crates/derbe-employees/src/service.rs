@@ -115,12 +115,12 @@ pub async fn ensure_related_entities_exist(
 }
 
 pub fn validate_update_rules(unid: Uuid, dto: &EmployeeUpdate) -> Result<(), AppError> {
-    if let Some(manager_unid) = dto.manager_unid {
-        if unid == manager_unid {
-            return Err(AppError::ConstraintError(
-                "An employee cannot be their own manager!".to_owned(),
-            ));
-        }
+    if let Some(manager_unid) = dto.manager_unid
+        && unid == manager_unid
+    {
+        return Err(AppError::ConstraintError(
+            "An employee cannot be their own manager!".to_owned(),
+        ));
     }
     Ok(())
 }
