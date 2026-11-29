@@ -21,7 +21,7 @@ use derbe_auth::{
     middleware::require_auth,
 };
 use derbe_core::{configuration::Settings, state::AppState};
-use derbe_email::worker;
+use derbe_email::{retention, worker};
 
 #[derive(Debug, Error)]
 pub enum ServeError {
@@ -54,6 +54,8 @@ pub async fn serve(configuration: Settings) -> Result<(), ServeError> {
         configuration.resend_base_url,
         configuration.app_base_url,
     );
+
+    retention::spawn(pool.clone());
 
     let state = AppState {
         pool,

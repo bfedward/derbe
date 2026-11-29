@@ -10,18 +10,20 @@ import { Card, CardContent } from "@/components/ui/card";
 import { ROLE_LABELS } from "@/features/employees/constants";
 import { ROUTES } from "@/routes";
 
+type CanOpen = (employee: EmployeeResponse) => boolean;
+
 type OrganisationChartProps = {
   employees: EmployeeResponse[];
-  canViewEmployees: boolean;
+  canOpen: CanOpen;
 };
 
 function PersonCard({
   employee,
-  canViewEmployees,
+  canOpen,
   reportCount,
 }: {
   employee: EmployeeResponse;
-  canViewEmployees: boolean;
+  canOpen: CanOpen;
   reportCount: number;
 }) {
   const name = `${employee.first_name} ${employee.last_name}`;
@@ -34,7 +36,7 @@ function PersonCard({
         </Avatar>
         <div className="min-w-0 flex-1">
           <div className="truncate text-sm font-semibold">
-            {canViewEmployees ? (
+            {canOpen(employee) ? (
               <Link
                 className="text-foreground hover:text-primary hover:underline"
                 to={ROUTES.employee(employee.employee_unid)}
@@ -64,11 +66,11 @@ function PersonCard({
 
 function ChartNode({
   node,
-  canViewEmployees,
+  canOpen,
   isChild = false,
 }: {
   node: OrganisationNode;
-  canViewEmployees: boolean;
+  canOpen: CanOpen;
   isChild?: boolean;
 }) {
   return (
@@ -77,7 +79,7 @@ function ChartNode({
     >
       <PersonCard
         employee={node.employee}
-        canViewEmployees={canViewEmployees}
+        canOpen={canOpen}
         reportCount={node.reports.length}
       />
       {node.reports.length > 0 && (
@@ -88,7 +90,7 @@ function ChartNode({
               <ChartNode
                 key={report.employee.employee_unid}
                 node={report}
-                canViewEmployees={canViewEmployees}
+                canOpen={canOpen}
                 isChild
               />
             ))}
@@ -99,10 +101,7 @@ function ChartNode({
   );
 }
 
-export function OrganisationChart({
-  employees,
-  canViewEmployees,
-}: OrganisationChartProps) {
+export function OrganisationChart({ employees, canOpen }: OrganisationChartProps) {
   const roots = useOrganisationChart(employees);
   if (employees.length === 0) {
     return (
@@ -119,11 +118,7 @@ export function OrganisationChart({
       <div className="overflow-x-auto">
         <ul className="flex min-w-max items-start justify-center gap-10 px-8 py-8">
           {roots.map((node) => (
-            <ChartNode
-              key={node.employee.employee_unid}
-              node={node}
-              canViewEmployees={canViewEmployees}
-            />
+            <ChartNode key={node.employee.employee_unid} node={node} canOpen={canOpen} />
           ))}
         </ul>
       </div>

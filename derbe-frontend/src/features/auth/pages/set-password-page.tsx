@@ -86,8 +86,8 @@ export function SetPasswordPage() {
         <Card>
           <CardContent className="grid gap-4 pt-6">
             <p className="text-sm">
-              This link is invalid or has expired. Ask the person who created your account
-              to send you a new one.
+              This link is invalid or has expired. Ask your manager or an admin to send a
+              new one.
             </p>
             <div>
               <Button asChild variant="secondary">
@@ -104,7 +104,7 @@ export function SetPasswordPage() {
     <>
       <PageHeading
         title="Set your password"
-        description="Choose a password to finish setting up your Derbe account."
+        description="Choose a password for your Derbe account."
       />
 
       <Card>

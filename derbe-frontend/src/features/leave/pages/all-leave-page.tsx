@@ -95,12 +95,13 @@ export function AllLeavePage() {
                           const to = parseLocalDate(leave.date_to);
                           return date >= from && date <= to;
                         });
+                        const from = active && parseLocalDate(active.date_from);
+                        const to = active && parseLocalDate(active.date_to);
                         const half =
                           active &&
                           ((active.first_day_half &&
-                            day === Number(active.date_from.slice(8, 10))) ||
-                            (active.last_day_half &&
-                              day === Number(active.date_to.slice(8, 10))));
+                            date.getTime() === from?.getTime()) ||
+                            (active.last_day_half && date.getTime() === to?.getTime()));
                         const visible = active && (!half || (half && row === "lower"));
                         return (
                           <div

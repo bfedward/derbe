@@ -13,6 +13,7 @@ pub enum EmployeePermission {
     View,
     Create,
     Update,
+    ResetPassword,
 }
 
 impl Permission for EmployeePermission {
@@ -24,7 +25,8 @@ impl Permission for EmployeePermission {
             Self::View => &[Admin, Manager],
             Self::Create => &[Admin, Manager],
             // Which employees a role may update is decided by its scope.
-            Self::Update => &[Admin, Manager, RegularUser],
+            Self::Update => &[Admin, Manager],
+            Self::ResetPassword => &[Admin, Manager],
         }
     }
 }
@@ -69,7 +71,11 @@ mod tests {
         );
         assert_eq!(
             EmployeePermission::Update.roles_required(),
-            &[Admin, Manager, RegularUser]
+            &[Admin, Manager]
+        );
+        assert_eq!(
+            EmployeePermission::ResetPassword.roles_required(),
+            &[Admin, Manager]
         );
     }
 

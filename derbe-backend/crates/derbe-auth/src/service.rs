@@ -1,3 +1,5 @@
+use std::sync::LazyLock;
+
 use axum_extra::extract::cookie::{Cookie, SameSite};
 use derbe_core::configuration::AppEnvironment;
 use derbe_core::error::AppError;
@@ -14,6 +16,12 @@ use crate::{
     model::CurrentUser,
     repository,
 };
+
+/// Checked when there's no real hash (unknown email, or no password set yet), so the
+/// reply takes as long as a wrong password and doesn't reveal which emails exist.
+static PLACEHOLDER_HASH: LazyLock<String> = LazyLock::new(|| {
+    pwhash::bcrypt::hash("placeholder-password-never-matches").expect("bcrypt should hash")
+});
 
 pub async fn set_password(input: SetPasswordRequest, ctx: &AppState) -> Result<(), AppError> {
     let invalid = || AppError::ValidationFailed("This link is invalid or has expired.".to_owned());
@@ -78,16 +86,19 @@ pub async fn set_password(input: SetPasswordRequest, ctx: &AppState) -> Result<(
 
 /// Checks the credentials and returns a session token.
 pub async fn login(input: LoginRequest, ctx: &AppState) -> Result<String, AppError> {
-    let credentials = repository::find_login_by_email(&input.email.trim().to_lowercase(), ctx)
-        .await?
-        .ok_or(AppError::Unauthorized("invalid credentials"))?;
+    let invalid = || AppError::Unauthorized("invalid credentials");
+    let credentials =
+        repository::find_login_by_email(&input.email.trim().to_lowercase(), ctx).await?;
 
-    let Some(password_hash) = credentials.password else {
-        return Err(AppError::Unauthorized("invalid credentials"));
+    let real_hash = credentials.as_ref().and_then(|c| c.password.as_deref());
+    // Always do one bcrypt check, so every failure takes the same time.
+    let password_matches =
+        pwhash::unix::verify(&input.password, real_hash.unwrap_or(&PLACEHOLDER_HASH));
+
+    let credentials = match credentials {
+        Some(credentials) if real_hash.is_some() && password_matches => credentials,
+        _ => return Err(invalid()),
     };
-    if !pwhash::unix::verify(&input.password, &password_hash) {
-        return Err(AppError::Unauthorized("invalid credentials"));
-    }
 
     make_token(credentials.unid, ctx.jwt_secret.expose_secret()).map_err(|e| {
         tracing::error!("jwt encode: {e}");

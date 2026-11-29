@@ -4,16 +4,8 @@
 - the “no overlapping accepted leave” check runs before the transaction starts, so two overlapping requests accepted at the same moment could both get through.
 - sempahore for tests?
 
-
-- "Forgot my password" link on login screen -> sends email for password reset??
-- Frontend: hide buttons and links depending on the current user's role. E.g. don't let a regular user create employees.
-
-
-- a manager can move a report to another team.
-- a regular user can't open their own details, but they can save changes to them through the API, including their own manager_unid, division_id and email.
-- Employee could be promoted to manager?
 - Fix the script that sets up the Hetzner server.
 
-- Do the items in SUGGESTIONS_W4 and SUGGESTIONS_W3.
-
 - Add Playwright scripts
+
+- Pagination? Cursoring? GraphQL??

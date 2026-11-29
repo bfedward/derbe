@@ -120,18 +120,47 @@ docker compose -f docker-compose.prod.yml --env-file .env logs -f backend
 sudo nginx -t && sudo systemctl reload nginx
 ```
 
-If email notifications fail to send, this query shows the stuck rows:
+Each email in `email_outbox` is in one of three states:
+
+- **Sent:** `sent_at` is set. Deleted automatically 30 days after sending (`SENT_RETENTION_DAYS` in `derbe-email/src/retention.rs`).
+- **Failed:** `failed_at` is set. The worker gave up because of a permanent error, because it ran out of retries, or because the email was queued more than 23 hours ago. It won't be tried again unless you reset it. Failed rows are never deleted automatically.
+- **Pending:** neither is set. The row is waiting for its first send or its next retry.
+
+This shows every email that hasn't been sent, failed ones first:
 ```sql
-SELECT id, event_key, attempt_count, next_attempt_at, last_error
+SELECT id, event_key, recipient, template, attempt_count, created_at,
+       next_attempt_at, failed_at, last_error
 FROM email_outbox
 WHERE sent_at IS NULL
-ORDER BY id;
+ORDER BY failed_at IS NULL, id;
 ```
 
-After fixing the cause, this makes a row retry straight away:
+A count of each state:
 ```sql
-UPDATE email_outbox SET attempt_count = 0, next_attempt_at = now(), last_error = NULL WHERE id = 1;
+SELECT count(*) FILTER (WHERE sent_at IS NOT NULL) AS sent,
+       count(*) FILTER (WHERE failed_at IS NOT NULL) AS failed,
+       count(*) FILTER (WHERE sent_at IS NULL AND failed_at IS NULL) AS pending
+FROM email_outbox;
 ```
+
+After fixing the cause, this makes a failed row retry on the worker's next run, within 30 seconds:
+```sql
+UPDATE email_outbox
+SET failed_at = NULL, attempt_count = 0, next_attempt_at = now(), last_error = NULL
+WHERE id = 1;
+```
+
+The worker gives up on any email queued more than 23 hours ago, because Resend only remembers an idempotency key for 24 hours. After that, a retry could send a second copy. So a row older than that fails again straight away. Only if you're sure Resend never accepted it (`last_error` shows a 4xx such as 422, or a render error), also reset its age:
+```sql
+UPDATE email_outbox
+SET failed_at = NULL, attempt_count = 0, next_attempt_at = now(), last_error = NULL,
+    created_at = now()
+WHERE id = 1;
+```
+
+Don't do this after a timeout or a 5xx. Resend may have sent the email already, and the recipient would get it twice.
+
+Invitation and password reset links expire 24 hours after they're created, so resetting an old invitation or reset email sends a link that no longer works. Use the Reset Password button on the employee's page instead: it sends a new link.
 
 ## Changing SQL queries
 

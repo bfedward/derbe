@@ -7,6 +7,7 @@ import {
   employeesQueryOptions,
   locationsQueryOptions,
 } from "@/api";
+import type { EmployeeResponse } from "@/bindings/EmployeeResponse";
 import { OrganisationChart } from "@/components/my-components/organisation-chart";
 import { PageHeading } from "@/components/page-heading";
 import { QueryMessage } from "@/components/query-message";
@@ -23,6 +24,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { canOpenEmployee } from "@/features/employees/access";
 import { ROLE_LABELS } from "@/features/employees/constants";
 import { EMPTY_VALUE } from "@/features/settings/constants";
 import { useFlashMessage } from "@/lib/flash-message";
@@ -32,8 +34,8 @@ export function OrganisationPage() {
   const { data: currentUser } = useQuery(currentUserQueryOptions());
   const isAdminOrManager =
     currentUser?.role === "Admin" || currentUser?.role === "Manager";
-  const canViewEmployees = isAdminOrManager; // EmployeePermission::View
   const canCreateEmployees = isAdminOrManager; // EmployeePermission::Create
+  const canOpen = (employee: EmployeeResponse) => canOpenEmployee(currentUser, employee);
   const message = useFlashMessage();
 
   const employeesQuery = useQuery(employeesQueryOptions());
@@ -107,7 +109,7 @@ export function OrganisationPage() {
                                 {initials}
                               </AvatarFallback>
                             </Avatar>
-                            {canViewEmployees ? (
+                            {canOpen(employee) ? (
                               <Link
                                 className="text-primary hover:underline"
                                 to={ROUTES.employee(employee.employee_unid)}
@@ -143,10 +145,7 @@ export function OrganisationPage() {
             </Card>
           </TabsContent>
           <TabsContent value="chart">
-            <OrganisationChart
-              employees={employees}
-              canViewEmployees={canViewEmployees}
-            />
+            <OrganisationChart employees={employees} canOpen={canOpen} />
           </TabsContent>
         </Tabs>
       )}

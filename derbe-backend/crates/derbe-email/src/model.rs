@@ -11,6 +11,7 @@ pub enum EmailTemplate {
     LeaveRequestSubmitted,
     LeaveRequestDecision,
     EmployeeInvite,
+    PasswordReset,
 }
 
 /// Sent to the manager when an employee submits a request.
@@ -42,6 +43,15 @@ pub struct LeaveRequestDecisionPayload {
 pub struct EmployeeInvitePayload {
     pub first_name: String,
     pub invited_by: String,
+    /// The raw token. Removed from the outbox row once the email is sent.
+    pub token: String,
+}
+
+/// Sent when an admin or manager resets an employee's password.
+#[derive(Debug, Serialize, Deserialize)]
+pub struct PasswordResetPayload {
+    pub first_name: String,
+    pub requested_by: String,
     /// The raw token. Removed from the outbox row once the email is sent.
     pub token: String,
 }

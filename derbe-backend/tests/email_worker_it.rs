@@ -68,7 +68,16 @@ async fn fake_send(
         body,
     });
     let status = StatusCode::from_u16(fake.status.load(Ordering::SeqCst)).unwrap();
-    (status, Json(json!({ "id": "fake-email-id" })))
+    let body = if status == StatusCode::CONFLICT {
+        json!({
+            "statusCode": 409,
+            "name": "concurrent_idempotent_requests",
+            "message": "Another request with the same idempotency key is still in progress.",
+        })
+    } else {
+        json!({ "id": "fake-email-id" })
+    };
+    (status, Json(body))
 }
 
 fn worker(pool: &PgPool, resend_url: String) -> EmailWorker {
@@ -125,6 +134,14 @@ async fn backdate(pool: &PgPool, id: i64, interval: &str, attempt_count: i32) {
     .execute(pool)
     .await
     .unwrap();
+}
+
+async fn is_failed(pool: &PgPool, id: i64) -> bool {
+    sqlx::query_scalar("SELECT failed_at IS NOT NULL FROM email_outbox WHERE id = $1")
+        .bind(id)
+        .fetch_one(pool)
+        .await
+        .unwrap()
 }
 
 #[tokio::test]
@@ -209,7 +226,8 @@ async fn a_client_error_gives_up_without_retrying() {
 
     let (sent, attempts, _, last_error) = row_state(pool, id).await;
     assert!(!sent);
-    assert_eq!(attempts, MAX_ATTEMPTS);
+    assert_eq!(attempts, 1);
+    assert!(is_failed(pool, id).await);
     assert!(last_error.is_some());
 
     // Even when due, a given-up row is not claimed again.
@@ -235,7 +253,8 @@ async fn an_unknown_template_is_never_marked_sent() {
 
     let (sent, attempts, _, last_error) = row_state(pool, id).await;
     assert!(!sent);
-    assert_eq!(attempts, MAX_ATTEMPTS);
+    assert_eq!(attempts, 0);
+    assert!(is_failed(pool, id).await);
     assert!(last_error.unwrap().contains("unknown template"));
     assert_eq!(fake.request_count(), 0);
 
@@ -277,7 +296,8 @@ async fn a_retry_past_the_idempotency_cutoff_is_given_up_without_sending() {
 
     let (sent, attempts, _, last_error) = row_state(pool, id).await;
     assert!(!sent);
-    assert_eq!(attempts, MAX_ATTEMPTS);
+    assert_eq!(attempts, 2);
+    assert!(is_failed(pool, id).await);
     assert!(last_error.unwrap().contains("idempotency key"));
     assert_eq!(fake.request_count(), 0);
 
@@ -344,6 +364,61 @@ async fn the_token_is_removed_from_an_invitation_once_it_is_sent() {
         let html = requests[0].body["html"].as_str().unwrap();
         assert!(html.contains(&format!("https://derbe.test/set-password#token={token}")));
     }
+
+    cleanup_test_app(app).await;
+}
+
+#[tokio::test]
+async fn a_concurrent_idempotency_conflict_is_retried_later() {
+    let app = spawn_app().await;
+    let pool = &app.ctx.pool;
+    let (url, fake) = spawn_fake_resend(409).await;
+    let id = queue_email(pool, "leave-request:7:created", "leave_request_submitted").await;
+    let worker = worker(pool, url);
+
+    worker.process_batch().await.unwrap();
+
+    let (sent, attempts, retry_later, last_error) = row_state(pool, id).await;
+    assert!(!sent);
+    assert!(!is_failed(pool, id).await, "this 409 is safe to retry");
+    assert_eq!(attempts, 1);
+    assert!(retry_later);
+    assert!(
+        last_error
+            .unwrap()
+            .contains("concurrent_idempotent_requests")
+    );
+    assert_eq!(fake.request_count(), 1);
+
+    cleanup_test_app(app).await;
+}
+
+#[tokio::test]
+async fn running_out_of_retries_marks_the_row_failed_with_the_real_count() {
+    let app = spawn_app().await;
+    let pool = &app.ctx.pool;
+    let (url, fake) = spawn_fake_resend(500).await;
+    let id = queue_email(pool, "leave-request:7:created", "leave_request_submitted").await;
+    // One attempt left, still well inside the idempotency cutoff.
+    backdate(pool, id, "1 hour", MAX_ATTEMPTS - 1).await;
+    let worker = worker(pool, url);
+
+    worker.process_batch().await.unwrap();
+
+    let (sent, attempts, _, last_error) = row_state(pool, id).await;
+    assert!(!sent);
+    assert!(is_failed(pool, id).await);
+    assert_eq!(attempts, MAX_ATTEMPTS);
+    assert!(last_error.unwrap().contains("500"));
+
+    // A failed row is never claimed again, even when due.
+    sqlx::query("UPDATE email_outbox SET next_attempt_at = now() WHERE id = $1")
+        .bind(id)
+        .execute(pool)
+        .await
+        .unwrap();
+    worker.process_batch().await.unwrap();
+    assert_eq!(fake.request_count(), 1);
 
     cleanup_test_app(app).await;
 }

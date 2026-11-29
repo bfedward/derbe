@@ -16,9 +16,25 @@ const BATCH_SIZE: i64 = 10;
 const RESEND_IDEMPOTENCY_WINDOW_MINUTES: i32 = 24 * 60;
 /// Stop retrying an hour before the window closes, to allow for polling, timeouts and clock drift.
 const RETRY_CUTOFF_MINUTES: i32 = RESEND_IDEMPOTENCY_WINDOW_MINUTES - 60;
+// Checked when the crate compiles, so a change that breaks this can't build at all.
+const _: () = assert!(RETRY_CUTOFF_MINUTES < RESEND_IDEMPOTENCY_WINDOW_MINUTES);
 /// Delay after the 1st, 2nd, ... failure. One more failure after the last delay gives up.
 const RETRY_DELAYS_MINUTES: [i32; 5] = [1, 5, 30, 120, 600];
 pub const MAX_ATTEMPTS: i32 = RETRY_DELAYS_MINUTES.len() as i32 + 1;
+/// When the last retry starts, in minutes after the first attempt.
+const LAST_RETRY_MINUTES: i32 = {
+    let mut total = 0;
+    let mut i = 0;
+    while i < RETRY_DELAYS_MINUTES.len() {
+        total += RETRY_DELAYS_MINUTES[i];
+        i += 1;
+    }
+    total
+};
+const _: () = assert!(
+    LAST_RETRY_MINUTES < RETRY_CUTOFF_MINUTES,
+    "the last retry would start after the idempotency cutoff"
+);
 
 struct ClaimedEmail {
     id: i64,
@@ -94,12 +110,12 @@ impl EmailWorker {
                     SELECT id
                     FROM email_outbox
                     WHERE sent_at IS NULL
-                      AND attempt_count < $1
+                      AND failed_at IS NULL
                       AND next_attempt_at <= now()
                       AND (locked_until IS NULL OR locked_until < now())
                     ORDER BY next_attempt_at, id
                     FOR UPDATE SKIP LOCKED
-                    LIMIT $2
+                    LIMIT $1
                 )
                 UPDATE email_outbox AS email
                 SET locked_until = now() + interval '5 minutes'
@@ -107,10 +123,9 @@ impl EmailWorker {
                 WHERE email.id = due.id
                 RETURNING email.id, email.event_key, email.recipient,
                           email.template, email.payload, email.attempt_count,
-                          email.created_at <= now() - make_interval(mins => $3)
+                          email.created_at <= now() - make_interval(mins => $2)
                               AS "past_retry_cutoff!"
             "#,
-            MAX_ATTEMPTS,
             BATCH_SIZE,
             RETRY_CUTOFF_MINUTES
         )
@@ -123,14 +138,16 @@ impl EmailWorker {
             let reason = "not sent: queued more than 23 hours ago, so Resend may have forgotten \
                           the idempotency key and a retry could send a duplicate";
             tracing::error!(id = email.id, event_key = %email.event_key, reason);
-            return self.give_up(email.id, reason).await;
+            return self.give_up(email.id, email.attempt_count, reason).await;
         }
 
         let rendered = match render(&email.template, email.payload, &self.app_base_url) {
             Ok(rendered) => rendered,
             Err(error) => {
                 tracing::error!(id = email.id, template = %email.template, %error, "cannot render email");
-                return self.give_up(email.id, &error.to_string()).await;
+                return self
+                    .give_up(email.id, email.attempt_count, &error.to_string())
+                    .await;
             }
         };
 
@@ -156,7 +173,8 @@ impl EmailWorker {
             }
             Err(SendError::Permanent(detail)) => {
                 tracing::error!(id = email.id, %detail, "email send failed permanently");
-                self.give_up(email.id, &detail).await
+                self.give_up(email.id, email.attempt_count + 1, &detail)
+                    .await
             }
         }
     }
@@ -176,7 +194,7 @@ impl EmailWorker {
 
     async fn schedule_retry(&self, id: i64, attempt: i32, error: &str) -> Result<(), sqlx::Error> {
         let Some(&delay) = RETRY_DELAYS_MINUTES.get((attempt - 1) as usize) else {
-            return self.give_up(id, error).await;
+            return self.give_up(id, attempt, error).await;
         };
         sqlx::query!(
             r#"
@@ -197,12 +215,14 @@ impl EmailWorker {
         Ok(())
     }
 
-    /// Stops automatic retries. The row stays unsent with its error, for manual inspection.
-    async fn give_up(&self, id: i64, error: &str) -> Result<(), sqlx::Error> {
+    /// Stops automatic retries. The row stays with its error, for manual inspection.
+    async fn give_up(&self, id: i64, attempt_count: i32, error: &str) -> Result<(), sqlx::Error> {
         sqlx::query!(
-            "UPDATE email_outbox SET attempt_count = $2, locked_until = NULL, last_error = $3 WHERE id = $1",
+            "UPDATE email_outbox
+             SET failed_at = now(), attempt_count = $2, locked_until = NULL, last_error = $3
+             WHERE id = $1",
             id,
-            MAX_ATTEMPTS,
+            attempt_count,
             truncate(error)
         )
         .execute(&self.pool)
@@ -213,24 +233,4 @@ impl EmailWorker {
 
 fn truncate(error: &str) -> String {
     error.chars().take(500).collect()
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn every_planned_retry_starts_before_the_cutoff() {
-        let last_retry_minutes: i32 = RETRY_DELAYS_MINUTES.iter().sum();
-        assert!(
-            last_retry_minutes < RETRY_CUTOFF_MINUTES,
-            "the last retry is due after {last_retry_minutes} minutes, \
-             past the {RETRY_CUTOFF_MINUTES}-minute cutoff"
-        );
-    }
-
-    #[test]
-    fn the_cutoff_is_inside_resends_idempotency_window() {
-        assert!(RETRY_CUTOFF_MINUTES < RESEND_IDEMPOTENCY_WINDOW_MINUTES);
-    }
 }

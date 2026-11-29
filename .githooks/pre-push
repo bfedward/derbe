@@ -70,7 +70,7 @@ run_sqlx_check() {
 
 # Same as CI: no -D warnings yet, existing code still has clippy warnings.
 run_rust_clippy() {
-  (cd derbe-backend && SQLX_OFFLINE=true cargo clippy --all-targets --locked)
+  (cd derbe-backend && SQLX_OFFLINE=true cargo clippy --workspace --all-targets --locked)
 }
 
 hook_started_ms=$(now_ms)

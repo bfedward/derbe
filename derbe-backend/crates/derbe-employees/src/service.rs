@@ -3,7 +3,7 @@ use derbe_core::{
     error::AppError,
     model::{EmployeeAccess, EmployeeRole},
 };
-use derbe_email::model::{EmailTemplate, EmployeeInvitePayload};
+use derbe_email::model::{EmailTemplate, EmployeeInvitePayload, PasswordResetPayload};
 use uuid::Uuid;
 
 use crate::dto::{
@@ -129,4 +129,41 @@ pub async fn get_employee_details_table(
     ctx: &AppState,
 ) -> Result<Vec<EmployeeDetailsResponse>, AppError> {
     repository::get_employee_details_table(ctx).await
+}
+
+/// Emails the employee a link to set a new password. Their current password keeps working until they do.
+pub async fn send_password_reset(
+    unid: Uuid,
+    requested_by: Uuid,
+    ctx: &AppState,
+) -> Result<(), AppError> {
+    let employee = get_by_id(unid, ctx).await?;
+    let requester = get_by_id(requested_by, ctx).await?;
+
+    let mut tx = ctx.pool.begin().await?;
+    repository::revoke_set_password_tokens(&mut tx, unid).await?;
+
+    let token = derbe_core::token::new_token();
+    let token_id = repository::create_set_password_token(
+        &mut tx,
+        unid,
+        &derbe_core::token::hash_token(&token),
+    )
+    .await?;
+
+    derbe_email::repository::enqueue(
+        &mut tx,
+        &format!("employee:{unid}:password-reset:{token_id}"),
+        &employee.email,
+        EmailTemplate::PasswordReset,
+        &PasswordResetPayload {
+            first_name: employee.first_name,
+            requested_by: format!("{} {}", requester.first_name, requester.last_name),
+            token,
+        },
+    )
+    .await?;
+
+    tx.commit().await?;
+    Ok(())
 }

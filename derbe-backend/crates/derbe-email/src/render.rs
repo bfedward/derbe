@@ -1,13 +1,15 @@
 use chrono::NaiveDate;
 
 use crate::model::{
-    EmailTemplate, EmployeeInvitePayload, LeaveRequestDecisionPayload, LeaveRequestSubmittedPayload,
+    EmailTemplate, EmployeeInvitePayload, LeaveRequestDecisionPayload,
+    LeaveRequestSubmittedPayload, PasswordResetPayload,
 };
 
 const LAYOUT: &str = include_str!("templates/layout.html");
 const SUBMITTED: &str = include_str!("templates/leave-request-submitted.html");
 const DECISION: &str = include_str!("templates/leave-request-decision.html");
 const INVITE: &str = include_str!("templates/employee-invite.html");
+const PASSWORD_RESET: &str = include_str!("templates/password-reset.html");
 
 pub struct RenderedEmail {
     pub subject: String,
@@ -90,20 +92,33 @@ pub fn render(
         }
         EmailTemplate::EmployeeInvite => {
             let p: EmployeeInvitePayload = serde_json::from_value(payload)?;
-            let link = format!(
-                "{}/set-password#token={}",
-                app_base_url.trim_end_matches('/'),
-                p.token
-            );
             let content = fill(
                 INVITE,
                 &[
                     ("first_name", Value::Text(p.first_name)),
                     ("invited_by", Value::Text(p.invited_by)),
-                    ("link", Value::Text(link)),
+                    (
+                        "link",
+                        Value::Text(set_password_link(app_base_url, &p.token)),
+                    ),
                 ],
             )?;
             ("Set up your Derbe account".to_owned(), content)
+        }
+        EmailTemplate::PasswordReset => {
+            let p: PasswordResetPayload = serde_json::from_value(payload)?;
+            let content = fill(
+                PASSWORD_RESET,
+                &[
+                    ("first_name", Value::Text(p.first_name)),
+                    ("requested_by", Value::Text(p.requested_by)),
+                    (
+                        "link",
+                        Value::Text(set_password_link(app_base_url, &p.token)),
+                    ),
+                ],
+            )?;
+            ("Reset your Derbe password".to_owned(), content)
         }
     };
 
@@ -158,6 +173,13 @@ fn format_duration(days: f64) -> String {
 fn request_link(app_base_url: &str, request_id: i32) -> String {
     format!(
         "{}/leave-request/{request_id}",
+        app_base_url.trim_end_matches('/')
+    )
+}
+
+fn set_password_link(app_base_url: &str, token: &str) -> String {
+    format!(
+        "{}/set-password#token={token}",
         app_base_url.trim_end_matches('/')
     )
 }
@@ -282,5 +304,27 @@ mod tests {
 
         assert!(email.html.contains("&lt;b&gt;Ada&lt;/b&gt;"));
         assert!(!email.html.contains("<b>Ada</b>"));
+    }
+
+    #[test]
+    fn password_reset_link_carries_the_token_after_a_hash() {
+        let token = "cd".repeat(32);
+        let email = render(
+            "password_reset",
+            json!({ "first_name": "Nina", "requested_by": "Ada Testerson", "token": token }),
+            "https://derbe.app/",
+        )
+        .unwrap();
+
+        assert_eq!(email.subject, "Reset your Derbe password");
+        assert!(
+            email
+                .html
+                .contains(&format!("https://derbe.app/set-password#token={token}"))
+        );
+        assert!(
+            !email.html.contains("{{"),
+            "every placeholder must be filled"
+        );
     }
 }

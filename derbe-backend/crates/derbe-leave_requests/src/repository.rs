@@ -383,8 +383,8 @@ pub async fn get_all_leave(
             JOIN employees e ON lr.employee_unid = e.unid
             JOIN leave_types lt ON lr.leave_type_id = lt.id
             WHERE lr.leave_status = 'Accepted'
-            AND lr.date_from >= $1
-            AND lr.date_to <= $2
+            AND lr.date_from <= $2
+            AND lr.date_to >= $1
             ORDER BY e.last_name, e.first_name, lr.date_from DESC
             "#,
         all_leave_request.date_from,

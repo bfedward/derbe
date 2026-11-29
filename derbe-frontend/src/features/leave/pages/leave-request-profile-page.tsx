@@ -89,7 +89,10 @@ export function LeaveRequestProfilePage() {
 
   return (
     <>
-      <PageHeading title="Leave Request Details" description={`Request ${request.id}`} />
+      <PageHeading
+        title="Leave Request Details"
+        description={`${request.leave_type} Request`}
+      />
       <Card>
         <CardContent className="grid max-w-2xl gap-6 pt-6">
           <dl className="grid gap-5 sm:grid-cols-2">

@@ -26,6 +26,10 @@ pub fn router() -> Router<AppState> {
             get(employee_handlers::get_employee).put(employee_handlers::update_employee),
         )
         .route(
+            "/employees/{id}/resetPassword",
+            post(employee_handlers::reset_password),
+        )
+        .route(
             "/employees/detailsTable",
             get(employee_handlers::get_employee_details_table),
         )

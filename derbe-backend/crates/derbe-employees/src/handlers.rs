@@ -8,6 +8,7 @@ use axum::{
 use derbe_core::{
     access_control::{authorize, authorize_on},
     error::AppError,
+    model::EmployeeRole,
     session::AuthenticatedUser,
     state::AppState,
 };
@@ -45,8 +46,9 @@ pub async fn get_employee(
     State(state): State<AppState>,
     Path(unid): Path<String>,
 ) -> Result<Json<EmployeeResponse>, AppError> {
-    authorize(&user, EmployeePermission::View)?;
     let unid = Uuid::from_str(&unid).map_err(|_| AppError::InvalidUuid(unid))?;
+    let target = service::get_access_by_id(unid, &state).await?;
+    authorize_on(&user, &target, EmployeePermission::View)?;
     let employee = service::get_by_id(unid, &state).await?;
     Ok(Json(employee))
 }
@@ -75,9 +77,26 @@ pub async fn update_employee(
     let employee_unid = Uuid::from_str(&unid).map_err(|_| AppError::InvalidUuid(unid))?;
     let employee = service::get_access_by_id(employee_unid, &state).await?;
     authorize_on(&user, &employee, EmployeePermission::Update)?;
+    // Only an admin moves someone to a different manager.
+    if user.role != EmployeeRole::Admin && input.manager_unid != employee.manager_unid {
+        return Err(AppError::Forbidden);
+    }
     input
         .validate()
         .map_err(AppError::RequestValidationFailed)?;
     let employee = service::update(employee_unid, input, &state).await?;
     Ok(Json(employee))
+}
+
+pub async fn reset_password(
+    Extension(user): Extension<AuthenticatedUser>,
+    State(state): State<AppState>,
+    Path(unid): Path<String>,
+) -> Result<StatusCode, AppError> {
+    let employee_unid = Uuid::from_str(&unid).map_err(|_| AppError::InvalidUuid(unid))?;
+    let target = service::get_access_by_id(employee_unid, &state).await?;
+    authorize_on(&user, &target, EmployeePermission::ResetPassword)?;
+    service::send_password_reset(employee_unid, user.unid, &state).await?;
+    tracing::info!(by = %user.unid, employee = %employee_unid, "password reset link queued");
+    Ok(StatusCode::NO_CONTENT)
 }

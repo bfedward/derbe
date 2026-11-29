@@ -127,7 +127,7 @@ pub async fn update_leave_request_status(
     let leave_request = service::get_by_id(id, &state).await?;
     if !leave_request.leave_status.can_become(input.leave_status) {
         return Err(AppError::ValidationFailed(format!(
-            "cannot change a {} leave request to {}",
+            "Cannot change a {} leave request to {}",
             leave_request.leave_status, input.leave_status
         )));
     }

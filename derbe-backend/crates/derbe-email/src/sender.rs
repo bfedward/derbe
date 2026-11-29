@@ -20,12 +20,24 @@ pub struct OutgoingEmail<'a> {
 
 #[derive(Debug, thiserror::Error)]
 pub enum SendError {
-    /// Worth retrying: network error, timeout, 429 or 5xx.
+    /// Worth retrying: network error, timeout, 429, 5xx, or a 409 for a key still being processed.
     #[error("temporary send failure: {0}")]
     Temporary(String),
     /// Retrying won't help: bad request, bad key, unverified domain.
     #[error("permanent send failure: {0}")]
     Permanent(String),
+}
+
+/// Resend's 409 for a request whose idempotency key is still being processed. Safe to retry.
+const CONCURRENT_IDEMPOTENT_REQUESTS: &str = "concurrent_idempotent_requests";
+
+#[derive(serde::Deserialize)]
+struct ResendErrorBody {
+    name: String,
+}
+
+fn is_retryable_conflict(status: StatusCode, error_name: Option<&str>) -> bool {
+    status == StatusCode::CONFLICT && error_name == Some(CONCURRENT_IDEMPOTENT_REQUESTS)
 }
 
 impl ResendClient {
@@ -66,15 +78,39 @@ impl ResendClient {
 
         // Resend's error bodies are short JSON. Keep only the start, never the request.
         let body = response.text().await.unwrap_or_default();
+        let error_name = serde_json::from_str::<ResendErrorBody>(&body)
+            .ok()
+            .map(|error| error.name);
         let detail = format!(
             "HTTP {status}: {}",
             body.chars().take(300).collect::<String>()
         );
 
-        if status == StatusCode::TOO_MANY_REQUESTS || status.is_server_error() {
+        if status == StatusCode::TOO_MANY_REQUESTS
+            || status.is_server_error()
+            || is_retryable_conflict(status, error_name.as_deref())
+        {
             Err(SendError::Temporary(detail))
         } else {
             Err(SendError::Permanent(detail))
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn concurrent_idempotency_conflict_is_retryable() {
+        assert!(is_retryable_conflict(
+            StatusCode::CONFLICT,
+            Some(CONCURRENT_IDEMPOTENT_REQUESTS)
+        ));
+        assert!(!is_retryable_conflict(
+            StatusCode::CONFLICT,
+            Some("invalid_idempotent_request")
+        ));
+        assert!(!is_retryable_conflict(StatusCode::CONFLICT, None));
     }
 }

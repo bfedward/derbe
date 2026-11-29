@@ -50,14 +50,15 @@ jobs:
       # Not -D warnings yet: existing code has a few clippy warnings and ts-rs emits
       # "failed to parse serde attribute" warnings for try_from. Tighten once cleaned up.
       - name: Clippy
-        run: cargo clippy --all-targets --locked
+        run: cargo clippy --workspace --all-targets --locked
       - name: Tests
         env:
+          APP_BASE_URL: http://localhost:4200
           DATABASE_URL: postgres://postgres:password@127.0.0.1:5432/derbe
           JWT_SECRET: ci-test-secret
           APP_ENV: Development
           CORS_ORIGINS: http://localhost:4200
-        run: cargo test --locked
+        run: cargo test --workspace --locked
 
   frontend:
     runs-on: ubuntu-latest

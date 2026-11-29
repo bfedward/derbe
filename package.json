@@ -15,7 +15,8 @@
     "lint:fix": "pnpm --dir derbe-frontend exec biome check --write src",
     "knip": "pnpm --dir derbe-frontend knip",
     "check:quality": "pnpm typecheck && pnpm lint && pnpm knip",
-    "sqlx:prepare": "cd derbe-backend && cargo sqlx prepare --workspace -- --all-targets"
+    "sqlx:prepare": "cd derbe-backend && cargo sqlx prepare --workspace -- --all-targets",
+    "clippy": "cd derbe-backend && SQLX_OFFLINE=true cargo clippy --workspace --all-targets --locked"
   },
   "devDependencies": {
     "concurrently": "9.2.4",

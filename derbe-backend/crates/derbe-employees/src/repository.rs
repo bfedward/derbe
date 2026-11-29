@@ -123,6 +123,21 @@ pub async fn create_set_password_token(
     .await?)
 }
 
+/// Marks every unused set-password link for the employee as used, so only the newest one works.
+pub async fn revoke_set_password_tokens(
+    conn: &mut PgConnection,
+    employee_unid: Uuid,
+) -> Result<(), AppError> {
+    sqlx::query!(
+        "UPDATE employee_tokens SET used_at = now()
+         WHERE employee_unid = $1 AND purpose = 'set_password' AND used_at IS NULL",
+        employee_unid
+    )
+    .execute(&mut *conn)
+    .await?;
+    Ok(())
+}
+
 pub async fn update(
     unid: Uuid,
     dto: EmployeeUpdate,

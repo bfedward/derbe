@@ -301,8 +301,8 @@ rust_job() {
 
     if [ "$SKIP_CLIPPY" != "true" ] && [ "$BACKEND_UNCHANGED" != "true" ]; then
         # Same as CI: no -D warnings yet, existing code still has clippy warnings.
-        echo "📎 Running clippy on derbe-backend (--all-targets --locked)..."
-        timed rust clippy derbe-backend cargo clippy --all-targets --locked
+        echo "📎 Running clippy on derbe-backend (--workspace --all-targets --locked)..."
+        timed rust clippy derbe-backend cargo clippy --workspace --all-targets --locked
         echo "✅ Clippy OK"
     fi
 
@@ -313,7 +313,7 @@ rust_job() {
     else
         echo "🧪 Running derbe-backend tests..."
         # ts-rs also exports bindings during tests: send them to a temp dir so they cannot race the frontend job.
-        timed rust "cargo test" derbe-backend env TS_RS_EXPORT_DIR="$JOB_LOG_DIR/ts-bindings" cargo test --locked
+        timed rust "cargo test" derbe-backend env TS_RS_EXPORT_DIR="$JOB_LOG_DIR/ts-bindings" cargo test --workspace --locked
         echo "✅ All tests passed"
     fi
 }

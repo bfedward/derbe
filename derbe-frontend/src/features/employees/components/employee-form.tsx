@@ -1,6 +1,6 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect } from "react";
+import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { useNavigate } from "react-router-dom";
 import { z } from "zod";
@@ -11,10 +11,17 @@ import {
   employeeQueryOptions,
   employeesQueryOptions,
   locationsQueryOptions,
+  resetEmployeePassword,
   updateEmployee,
 } from "@/api";
+import type { CurrentUser } from "@/bindings/CurrentUser";
+import type { DivisionResponse } from "@/bindings/DivisionResponse";
+import type { EmployeeResponse } from "@/bindings/EmployeeResponse";
+import type { EmployeeRole } from "@/bindings/EmployeeRole";
+import type { LocationResponse } from "@/bindings/LocationResponse";
 import { PageHeading } from "@/components/page-heading";
 import { ErrorAlert, QueryMessage } from "@/components/query-message";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import {
@@ -27,6 +34,7 @@ import {
   FormField as RHFField,
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import {
   Select,
   SelectContent,
@@ -58,46 +66,49 @@ const employeeFormSchema = z.object({
 
 type EmployeeFormValues = z.infer<typeof employeeFormSchema>;
 
-const EMPTY_EMPLOYEE: EmployeeFormValues = {
-  first_name: "",
-  last_name: "",
-  job_title: "",
-  division_id: 0,
-  employment_type: "Permanent",
-  location_id: 0,
-  manager_unid: null,
-  email: "",
-  role: "RegularUser",
-};
-
+/** Loads everything the form needs, then mounts it with the employee's values. */
 export function EmployeeForm({ employee_unid }: { employee_unid?: string }) {
-  const { data: currentUser } = useQuery(currentUserQueryOptions());
-  const isAdmin = currentUser?.role === "Admin";
-  const isManager = currentUser?.role === "Manager";
-  const isEditing = employee_unid !== undefined;
-
-  const navigate = useNavigate();
-  const queryClient = useQueryClient();
-  const form = useForm<EmployeeFormValues>({
-    resolver: zodResolver(employeeFormSchema),
-    defaultValues: EMPTY_EMPLOYEE,
-  });
-  const { reset } = form;
+  const currentUserQuery = useQuery(currentUserQueryOptions());
   const employeeQuery = useQuery(employeeQueryOptions(employee_unid));
   const employeesQuery = useQuery(employeesQueryOptions());
   const divisionsQuery = useQuery(divisionsQueryOptions());
   const locationsQuery = useQuery(locationsQueryOptions());
 
-  // A manager's new hire always reports to them
-  useEffect(() => {
-    if (isEditing || !isManager || !currentUser) return;
-    form.setValue("manager_unid", currentUser.unid);
-  }, [isEditing, isManager, currentUser, form]);
+  const error =
+    currentUserQuery.error ??
+    employeeQuery.error ??
+    employeesQuery.error ??
+    divisionsQuery.error ??
+    locationsQuery.error;
+  if (error) return <QueryMessage error={error} />;
+  if (
+    !currentUserQuery.data ||
+    (employee_unid !== undefined && !employeeQuery.data) ||
+    !employeesQuery.data ||
+    !divisionsQuery.data ||
+    !locationsQuery.data
+  ) {
+    return <QueryMessage />;
+  }
 
-  useEffect(() => {
-    if (!employeeQuery.data) return;
-    const employee = employeeQuery.data;
-    reset({
+  return (
+    <EmployeeFormFields
+      key={employee_unid ?? "new"}
+      employee={employee_unid === undefined ? undefined : employeeQuery.data}
+      currentUser={currentUserQuery.data}
+      employees={employeesQuery.data}
+      divisions={divisionsQuery.data}
+      locations={locationsQuery.data}
+    />
+  );
+}
+
+function defaultValuesFor(
+  employee: EmployeeResponse | undefined,
+  currentUser: CurrentUser,
+): EmployeeFormValues {
+  if (employee) {
+    return {
       first_name: employee.first_name,
       last_name: employee.last_name,
       job_title: employee.job_title,
@@ -106,58 +117,77 @@ export function EmployeeForm({ employee_unid }: { employee_unid?: string }) {
       location_id: employee.location_id,
       manager_unid: employee.manager_unid,
       email: employee.email,
-      role: employee.role === "Manager" ? "Manager" : "RegularUser",
-    });
-  }, [employeeQuery.data, reset]);
+      // Not sent on update. The Role field shows `employee.role` instead.
+      role: "RegularUser",
+    };
+  }
+  return {
+    first_name: "",
+    last_name: "",
+    job_title: "",
+    division_id: 0,
+    employment_type: "Permanent",
+    location_id: 0,
+    // A manager's new hire always reports to them.
+    manager_unid: currentUser.role === "Manager" ? currentUser.unid : null,
+    email: "",
+    role: "RegularUser",
+  };
+}
+
+function EmployeeFormFields({
+  employee,
+  currentUser,
+  employees,
+  divisions,
+  locations,
+}: {
+  employee: EmployeeResponse | undefined;
+  currentUser: CurrentUser;
+  employees: EmployeeResponse[];
+  divisions: DivisionResponse[];
+  locations: LocationResponse[];
+}) {
+  const isAdmin = currentUser.role === "Admin";
+  const isManager = currentUser.role === "Manager";
+  const isEditing = employee !== undefined;
+
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const form = useForm<EmployeeFormValues>({
+    resolver: zodResolver(employeeFormSchema),
+    defaultValues: defaultValuesFor(employee, currentUser),
+  });
 
   const saveMutation = useMutation({
     mutationFn: (values: EmployeeFormValues) => {
-      if (employee_unid === undefined) return createEmployee(values);
+      if (employee === undefined) return createEmployee(values);
       const { role: _role, ...update } = values;
-      return updateEmployee(employee_unid, update);
+      return updateEmployee(employee.employee_unid, update);
     },
-    onSuccess: async (employee) => {
+    onSuccess: async (saved) => {
       await queryClient.invalidateQueries({ queryKey: derbeKeys.employees() });
       await queryClient.invalidateQueries({ queryKey: derbeKeys.employeeDetails() });
       const message = isEditing
-        ? `${employee.first_name} ${employee.last_name} has been updated.`
-        : `${employee.first_name} ${employee.last_name} has been created. An invitation has been sent to ${employee.email}.`;
+        ? `${saved.first_name} ${saved.last_name} has been updated.`
+        : `${saved.first_name} ${saved.last_name} has been created. An invitation has been sent to ${saved.email}.`;
       navigate(ROUTES.organisation, { state: { message } });
     },
   });
 
-  if (
-    (employee_unid !== undefined && employeeQuery.isPending) ||
-    employeesQuery.isPending ||
-    divisionsQuery.isPending ||
-    locationsQuery.isPending
-  )
-    return <QueryMessage />;
-  const error =
-    employeeQuery.error ??
-    employeesQuery.error ??
-    divisionsQuery.error ??
-    locationsQuery.error;
-  if (error) return <QueryMessage error={error} />;
-  const employees = employeesQuery.data ?? [];
-  // When editing, keep the current manager in the list even if they're no longer
-  // an admin or manager, so the dropdown doesn't go blank for older data.
-  const currentManagerUnid = employeeQuery.data?.manager_unid ?? null;
+  // Keep the current manager in the list even if they're no longer an admin or
+  // manager, so the dropdown doesn't go blank for older data.
+  const currentManagerUnid = employee?.manager_unid ?? null;
   const managerOptions = employees.filter(
-    (employee) =>
-      employee.employee_unid !== employee_unid &&
-      ((MANAGER_ROLES as readonly string[]).includes(employee.role) ||
-        employee.employee_unid === currentManagerUnid),
+    (option) =>
+      option.employee_unid !== employee?.employee_unid &&
+      ((MANAGER_ROLES as readonly string[]).includes(option.role) ||
+        option.employee_unid === currentManagerUnid),
   );
-
-  const divisions = divisionsQuery.data ?? [];
-  const locations = locationsQuery.data ?? [];
 
   return (
     <>
-      <PageHeading
-        title={employee_unid === undefined ? "New Employee Details" : "Employee Details"}
-      />
+      <PageHeading title={isEditing ? "Employee Details" : "New Employee Details"} />
       <Card>
         <CardContent className="pt-6">
           <Form {...form}>
@@ -226,10 +256,12 @@ export function EmployeeForm({ employee_unid }: { employee_unid?: string }) {
                     <FormLabel>Manager</FormLabel>
                     <Select
                       value={field.value === null ? NONE_OPTION : field.value}
-                      onValueChange={(value) =>
-                        field.onChange(value === NONE_OPTION ? null : value)
-                      }
-                      disabled={isManager && !isEditing}
+                      onValueChange={(value) => {
+                        // Radix can report "" when the value changes before the options exist.
+                        if (!value) return;
+                        field.onChange(value === NONE_OPTION ? null : value);
+                      }}
+                      disabled={!isAdmin}
                     >
                       <FormControl>
                         <SelectTrigger>
@@ -238,35 +270,39 @@ export function EmployeeForm({ employee_unid }: { employee_unid?: string }) {
                       </FormControl>
                       <SelectContent>
                         <SelectItem value={NONE_OPTION}>No manager</SelectItem>
-                        {managerOptions.map((employee) => (
+                        {managerOptions.map((option) => (
                           <SelectItem
-                            key={employee.employee_unid}
-                            value={employee.employee_unid}
+                            key={option.employee_unid}
+                            value={option.employee_unid}
                           >
-                            {employee.first_name} {employee.last_name}
+                            {option.first_name} {option.last_name}
                           </SelectItem>
                         ))}
                       </SelectContent>
                     </Select>
-                    {isManager && !isEditing && (
-                      <FormDescription>New employees report to you.</FormDescription>
+                    {isManager && (
+                      <FormDescription>
+                        {isEditing
+                          ? "Only an admin can change someone's manager."
+                          : "New employees report to you."}
+                      </FormDescription>
                     )}
                     <FormMessage />
                   </FormItem>
                 )}
               />
-              <RHFField
-                control={form.control}
-                name="role"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Role</FormLabel>
-                    {isEditing && employeeQuery.data ? (
-                      <p className="text-sm">{ROLE_LABELS[employeeQuery.data.role]}</p>
-                    ) : (
+              {isEditing ? (
+                <RoleDisplay role={employee.role} />
+              ) : (
+                <RHFField
+                  control={form.control}
+                  name="role"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Role</FormLabel>
                       <Select
                         value={field.value}
-                        onValueChange={field.onChange}
+                        onValueChange={(value) => value && field.onChange(value)}
                         disabled={!isAdmin}
                       >
                         <FormControl>
@@ -282,16 +318,16 @@ export function EmployeeForm({ employee_unid }: { employee_unid?: string }) {
                           ))}
                         </SelectContent>
                       </Select>
-                    )}
-                    {isManager && !isEditing && (
-                      <FormDescription>
-                        Managers can only create employees.
-                      </FormDescription>
-                    )}
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
+                      {isManager && (
+                        <FormDescription>
+                          Managers can only create employees.
+                        </FormDescription>
+                      )}
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              )}
               <RHFField
                 control={form.control}
                 name="division_id"
@@ -300,7 +336,7 @@ export function EmployeeForm({ employee_unid }: { employee_unid?: string }) {
                     <FormLabel>Division</FormLabel>
                     <Select
                       value={field.value > 0 ? String(field.value) : undefined}
-                      onValueChange={(value) => field.onChange(Number(value))}
+                      onValueChange={(value) => value && field.onChange(Number(value))}
                     >
                       <FormControl>
                         <SelectTrigger>
@@ -325,7 +361,10 @@ export function EmployeeForm({ employee_unid }: { employee_unid?: string }) {
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel>Employment Type</FormLabel>
-                    <Select value={field.value} onValueChange={field.onChange}>
+                    <Select
+                      value={field.value}
+                      onValueChange={(value) => value && field.onChange(value)}
+                    >
                       <FormControl>
                         <SelectTrigger>
                           <SelectValue />
@@ -351,7 +390,7 @@ export function EmployeeForm({ employee_unid }: { employee_unid?: string }) {
                     <FormLabel>Location</FormLabel>
                     <Select
                       value={field.value > 0 ? String(field.value) : undefined}
-                      onValueChange={(value) => field.onChange(Number(value))}
+                      onValueChange={(value) => value && field.onChange(Number(value))}
                     >
                       <FormControl>
                         <SelectTrigger>
@@ -385,8 +424,91 @@ export function EmployeeForm({ employee_unid }: { employee_unid?: string }) {
               </div>
             </form>
           </Form>
+          {employee && <ResetPassword employee={employee} />}
         </CardContent>
       </Card>
     </>
+  );
+}
+
+/** An existing employee's role, shown like the other fields but not editable or sent. */
+function RoleDisplay({ role }: { role: EmployeeRole }) {
+  return (
+    <div className="grid gap-2">
+      <Label htmlFor="employee-role">Role</Label>
+      <Select value={role} disabled>
+        <SelectTrigger id="employee-role" className="w-full">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value={role}>{ROLE_LABELS[role]}</SelectItem>
+        </SelectContent>
+      </Select>
+    </div>
+  );
+}
+
+/** Emails the employee a link to the set-password page. */
+function ResetPassword({ employee }: { employee: EmployeeResponse }) {
+  const [confirming, setConfirming] = useState(false);
+  const mutation = useMutation({
+    mutationFn: () => resetEmployeePassword(employee.employee_unid),
+    onSuccess: () => setConfirming(false),
+  });
+
+  return (
+    <div className="mt-6 grid max-w-2xl gap-3 border-t pt-5">
+      <div className="grid gap-1">
+        <h2 className="text-sm font-medium">Password</h2>
+        <p className="text-sm text-muted-foreground">
+          Email {employee.first_name} a link to set a new password. Their current password
+          keeps working until they do.
+        </p>
+      </div>
+      {mutation.isSuccess && (
+        <Alert role="status">
+          <AlertDescription>
+            A password reset link has been sent to {employee.email}. It expires in 24
+            hours.
+          </AlertDescription>
+        </Alert>
+      )}
+      {mutation.error && <ErrorAlert error={mutation.error} />}
+      <div className="flex flex-wrap items-center gap-2">
+        {confirming ? (
+          <>
+            <span className="text-sm">
+              Send a password reset email to {employee.email}?
+            </span>
+            <Button
+              type="button"
+              disabled={mutation.isPending}
+              onClick={() => mutation.mutate()}
+            >
+              {mutation.isPending ? "Sending…" : "Send email"}
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={mutation.isPending}
+              onClick={() => setConfirming(false)}
+            >
+              Don't send
+            </Button>
+          </>
+        ) : (
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => {
+              mutation.reset();
+              setConfirming(true);
+            }}
+          >
+            Reset Password
+          </Button>
+        )}
+      </div>
+    </div>
   );
 }

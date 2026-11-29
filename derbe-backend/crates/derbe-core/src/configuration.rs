@@ -17,7 +17,6 @@ pub struct Settings {
     pub resend_api_key: Option<SecretBox<String>>,
     #[serde(default = "default_email_from")]
     pub email_from: String,
-    #[serde(default = "default_app_base_url")]
     pub app_base_url: String,
     #[serde(default = "default_resend_base_url")]
     pub resend_base_url: String, // lets tests point at a fake server
@@ -40,9 +39,7 @@ fn default_port() -> u16 {
 fn default_email_from() -> String {
     "Derbe <notifications@notify.derbe.app>".into()
 }
-fn default_app_base_url() -> String {
-    "http://localhost:4200".into()
-}
+
 fn default_resend_base_url() -> String {
     "https://api.resend.com".into()
 }
@@ -58,6 +55,7 @@ mod tests {
 
     fn vars(extra: &[(&str, &str)]) -> Vec<(String, String)> {
         [
+            ("APP_BASE_URL", "https://derbe.example.com"),
             ("DATABASE_URL", "postgres://u:p@localhost/db"),
             ("JWT_SECRET", "s"),
             ("APP_ENV", "Production"),
@@ -102,5 +100,12 @@ mod tests {
             "Derbe <notifications@notify.derbe.app>"
         );
         assert_eq!(settings.resend_base_url, "https://api.resend.com");
+    }
+
+    #[test]
+    fn app_base_url_is_required() {
+        let without = vars(&[]).into_iter().filter(|(k, _)| k != "APP_BASE_URL");
+
+        assert!(envy::from_iter::<_, Settings>(without).is_err());
     }
 }

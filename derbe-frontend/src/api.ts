@@ -120,6 +120,9 @@ export function login(input: LoginRequest) {
 export const setPassword = (body: SetPasswordRequest) =>
   postJson<void>(API_PATHS.setPassword, body);
 
+export const resetEmployeePassword = (employee_unid: string) =>
+  postJson<void>(`${API_PATHS.employees}/${employee_unid}/resetPassword`);
+
 export function logout() {
   return postJson<{ ok: boolean }>(API_PATHS.logout);
 }

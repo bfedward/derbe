@@ -720,3 +720,176 @@ async fn a_pending_leave_request_cannot_be_edited() {
 
     cleanup_test_app(app).await;
 }
+
+// Employee details: who may open and edit whom
+
+async fn get_employee(app: &TestApp, client: &Client, unid: Uuid) -> reqwest::Response {
+    client
+        .get(format!("{}/employees/{}", app.address, unid))
+        .send()
+        .await
+        .unwrap()
+}
+
+/// The employee as an admin sees them, to build an update from or check afterwards.
+async fn employee_as_admin(app: &TestApp, admin: &Client, unid: Uuid) -> Value {
+    let response = get_employee(app, admin, unid).await;
+    assert_eq!(response.status(), StatusCode::OK);
+    get_response_body_as_json(response).await
+}
+
+/// An update body that keeps everything about `employee` as it is.
+fn unchanged_update(employee: &Value) -> Value {
+    json!({
+        "first_name": employee["first_name"],
+        "last_name": employee["last_name"],
+        "job_title": employee["job_title"],
+        "division_id": employee["division_id"],
+        "employment_type": employee["employment_type"],
+        "location_id": employee["location_id"],
+        "manager_unid": employee["manager_unid"],
+        "email": employee["email"],
+    })
+}
+
+async fn put_employee(
+    app: &TestApp,
+    client: &Client,
+    unid: Uuid,
+    body: &Value,
+) -> (StatusCode, String) {
+    let response = client
+        .put(format!("{}/employees/{}", app.address, unid))
+        .json(body)
+        .send()
+        .await
+        .unwrap();
+    (response.status(), response.text().await.unwrap())
+}
+
+#[tokio::test]
+async fn manager_can_open_themselves_and_their_reports_but_not_another_team() {
+    let app = spawn_app().await;
+    let boss = seed_employee(&app, "Boss", Manager, None).await;
+    let report = seed_employee(&app, "Report", RegularUser, Some(boss.unid)).await;
+    let other_boss = seed_employee(&app, "Otherboss", Manager, None).await;
+    let other_report = seed_employee(&app, "Otherreport", RegularUser, Some(other_boss.unid)).await;
+    let boss_client = login_client(&app, &boss).await;
+
+    for (who, unid, expected) in [
+        ("their direct report", report.unid, StatusCode::OK),
+        ("themselves", boss.unid, StatusCode::OK),
+        (
+            "another manager's report",
+            other_report.unid,
+            StatusCode::FORBIDDEN,
+        ),
+        ("another manager", other_boss.unid, StatusCode::FORBIDDEN),
+    ] {
+        let response = get_employee(&app, &boss_client, unid).await;
+        assert_eq!(response.status(), expected, "manager opening {who}");
+    }
+
+    cleanup_test_app(app).await;
+}
+
+#[tokio::test]
+async fn admin_can_open_anyone() {
+    let app = spawn_app().await;
+    let (_admin, admin_client) = login_as(&app, Admin).await;
+    let boss = seed_employee(&app, "Boss", Manager, None).await;
+    let report = seed_employee(&app, "Report", RegularUser, Some(boss.unid)).await;
+    let loner = seed_employee(&app, "Loner", RegularUser, None).await;
+
+    for unid in [boss.unid, report.unid, loner.unid] {
+        let response = get_employee(&app, &admin_client, unid).await;
+        assert_eq!(response.status(), StatusCode::OK);
+    }
+
+    cleanup_test_app(app).await;
+}
+
+#[tokio::test]
+async fn regular_user_cannot_open_an_employee_even_themselves() {
+    let app = spawn_app().await;
+    let (user, client) = login_as(&app, RegularUser).await;
+
+    let response = get_employee(&app, &client, user.unid).await;
+
+    assert_eq!(response.status(), StatusCode::FORBIDDEN);
+
+    cleanup_test_app(app).await;
+}
+
+#[tokio::test]
+async fn manager_cannot_move_a_report_to_another_manager() {
+    let app = spawn_app().await;
+    let (_admin, admin_client) = login_as(&app, Admin).await;
+    let boss = seed_employee(&app, "Boss", Manager, None).await;
+    let other_boss = seed_employee(&app, "Otherboss", Manager, None).await;
+    let report = seed_employee(&app, "Report", RegularUser, Some(boss.unid)).await;
+    let boss_client = login_client(&app, &boss).await;
+
+    let before = employee_as_admin(&app, &admin_client, report.unid).await;
+    let mut body = unchanged_update(&before);
+    body["manager_unid"] = other_boss.unid.to_string().into();
+
+    let (status, response) = put_employee(&app, &boss_client, report.unid, &body).await;
+
+    assert_eq!(status, StatusCode::FORBIDDEN, "{response}");
+    let after = employee_as_admin(&app, &admin_client, report.unid).await;
+    assert_eq!(
+        after["manager_unid"],
+        boss.unid.to_string(),
+        "the manager is unchanged"
+    );
+
+    cleanup_test_app(app).await;
+}
+
+#[tokio::test]
+async fn manager_can_change_a_reports_division_and_location() {
+    let app = spawn_app().await;
+    let (_admin, admin_client) = login_as(&app, Admin).await;
+    let division = create_division("Moved division", &admin_client, &app).await;
+    let location = test_helpers::create_location("Moved location", &admin_client, &app).await;
+    let boss = seed_employee(&app, "Boss", Manager, None).await;
+    let report = seed_employee(&app, "Report", RegularUser, Some(boss.unid)).await;
+    let boss_client = login_client(&app, &boss).await;
+
+    let before = employee_as_admin(&app, &admin_client, report.unid).await;
+    let mut body = unchanged_update(&before);
+    body["division_id"] = division["id"].clone();
+    body["location_id"] = location["id"].clone();
+
+    let (status, response) = put_employee(&app, &boss_client, report.unid, &body).await;
+
+    assert_eq!(status, StatusCode::OK, "{response}");
+    let after = employee_as_admin(&app, &admin_client, report.unid).await;
+    assert_eq!(after["division_id"], division["id"]);
+    assert_eq!(after["location_id"], location["id"]);
+    assert_eq!(after["manager_unid"], boss.unid.to_string());
+
+    cleanup_test_app(app).await;
+}
+
+#[tokio::test]
+async fn admin_can_move_an_employee_to_another_manager() {
+    let app = spawn_app().await;
+    let (_admin, admin_client) = login_as(&app, Admin).await;
+    let boss = seed_employee(&app, "Boss", Manager, None).await;
+    let other_boss = seed_employee(&app, "Otherboss", Manager, None).await;
+    let report = seed_employee(&app, "Report", RegularUser, Some(boss.unid)).await;
+
+    let before = employee_as_admin(&app, &admin_client, report.unid).await;
+    let mut body = unchanged_update(&before);
+    body["manager_unid"] = other_boss.unid.to_string().into();
+
+    let (status, response) = put_employee(&app, &admin_client, report.unid, &body).await;
+
+    assert_eq!(status, StatusCode::OK, "{response}");
+    let after = employee_as_admin(&app, &admin_client, report.unid).await;
+    assert_eq!(after["manager_unid"], other_boss.unid.to_string());
+
+    cleanup_test_app(app).await;
+}
