@@ -6,32 +6,58 @@
       {
         "ordinal": 0,
         "name": "employee_name!",
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": "Expression"
       },
       {
         "ordinal": 1,
         "name": "employee_email",
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "employees",
+            "name": "email"
+          }
+        }
       },
       {
         "ordinal": 2,
         "name": "leave_type",
-        "type_info": "Varchar"
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "leave_types",
+            "name": "name"
+          }
+        }
       },
       {
         "ordinal": 3,
         "name": "manager_unid?",
-        "type_info": "Uuid"
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "employees",
+            "name": "unid"
+          }
+        }
       },
       {
         "ordinal": 4,
         "name": "manager_email?",
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "employees",
+            "name": "email"
+          }
+        }
       },
       {
         "ordinal": 5,
         "name": "actor_name!",
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": "Expression"
       }
     ],
     "parameters": {
@@ -44,8 +70,8 @@
       null,
       false,
       false,
-      false,
-      false,
+      true,
+      true,
       null
     ]
   },

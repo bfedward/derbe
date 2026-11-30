@@ -11,7 +11,7 @@ use reqwest::{
 };
 use secrecy::{ExposeSecret, SecretBox};
 use serde_json::{Value, json};
-use sqlx::{Connection, Executor, PgConnection, PgPool, postgres::PgConnectOptions};
+use sqlx::{AssertSqlSafe, Connection, PgConnection, PgPool, postgres::PgConnectOptions};
 use tokio::{
     net::TcpListener,
     sync::oneshot::{self, Sender},
@@ -184,8 +184,10 @@ pub async fn configure_database(admin_options: &PgConnectOptions, db_name: &str)
     let mut connection = PgConnection::connect_with(admin_options)
         .await
         .expect("Failed to connect to Postgres");
-    connection
-        .execute(format!(r#"CREATE DATABASE "{db_name}";"#).as_str())
+    // A database name can't be a bind parameter. db_name is always a freshly generated
+    // UUID (hex digits and hyphens), so it can't contain a quote.
+    sqlx::raw_sql(AssertSqlSafe(format!(r#"CREATE DATABASE "{db_name}";"#)))
+        .execute(&mut connection)
         .await
         .expect("Failed to create database.");
 
@@ -214,28 +216,15 @@ pub async fn cleanup_test_app(test_app: TestApp) {
         .await
         .expect("Failed to connect to Postgres");
 
-    // Terminate any active connections to the test database
-    connection
-        .execute(
-            format!(
-                r#"
-                    SELECT pg_terminate_backend(pg_stat_activity.pid)
-                    FROM pg_stat_activity
-                    WHERE pg_stat_activity.datname = '{}'
-                    AND pid <> pg_backend_pid();
-                    "#,
-                test_app.db_name
-            )
-            .as_str(),
-        )
-        .await
-        .expect("Failed to terminate active connections.");
-
-    // Drop the test database
-    connection
-        .execute(format!(r#"DROP DATABASE "{}";"#, test_app.db_name).as_str())
-        .await
-        .expect("Failed to drop database.");
+    // FORCE ends any connections still open to it (Postgres 13+).
+    // db_name is a generated UUID, and database names can't be bound.
+    sqlx::raw_sql(AssertSqlSafe(format!(
+        r#"DROP DATABASE "{}" WITH (FORCE);"#,
+        test_app.db_name
+    )))
+    .execute(&mut connection)
+    .await
+    .expect("Failed to drop database.");
 }
 
 pub async fn get_response_body_as_json(response: Response) -> serde_json::Value {

@@ -4,6 +4,14 @@ Internal development history for Derbe. Not user-facing.
 
 ## [Unreleased]
 
+- Upgraded jsonwebtoken to 12, sqlx to 0.9 and ts-rs to 12.
+  - **jsonwebtoken 12:** the crypto backend is now chosen explicitly with the `rust_crypto` feature (pure Rust, so still no OpenSSL or C toolchain). `EncodingKey::from_secret` and `DecodingKey::from_secret` now return a `Result`, so `make_token` and `verify_token` in `derbe-auth/src/jwt.rs` pass the error on with `?`. Tokens and secrets are unchanged, so existing sessions stay valid.
+  - **sqlx 0.9, features:** the combined `runtime-tokio-rustls` feature is gone. It's now `runtime-tokio` plus `tls-rustls-ring-webpki`, which is what `runtime-tokio-rustls` meant in 0.8: rustls with `ring` and the bundled WebPKI root certificates. All crates inherit this from the workspace dependency.
+  - **sqlx 0.9, query strings:** `query`, `query_as`, `query_scalar` and `raw_sql` now only accept a `&'static str`, or a string wrapped in `AssertSqlSafe`, so SQL built with `format!` has to be marked as checked. In `tests/test_helpers.rs`, `CREATE DATABASE` and `DROP DATABASE` use `AssertSqlSafe`: a database name can't be a bind parameter, and the name is always a generated UUID. Both now run with `raw_sql`.
+  - **Dropping test databases:** `DROP DATABASE ... WITH (FORCE)` (Postgres 13+) now ends the test database's open connections itself. This replaces the separate `pg_terminate_backend` query, which had also built its `datname = '...'` filter with `format!` instead of a bind parameter.
+  - **ts-rs 12:** `export_all` now takes a `Config`. `export_bindings` uses `Config::from_env()`, which reads `TS_RS_EXPORT_DIR` from `.cargo/config.toml` (or the temporary folder `deploy_prod.sh` sets). `Config::new()` would have ignored it and written the bindings to `derbe-backend/bindings/`.
+  - Regenerated `.sqlx` with sqlx-cli 0.9 (`cargo install sqlx-cli --locked --force`). An 0.8 CLI can't be used with the 0.9 macros.
+
 - Added a Reset Password button on the Employee Details page. It emails the employee a one-use link to the set-password page, valid for 24 hours like an invitation. Pressing it asks "Send a password reset email to …?" first, and a confirmation appears once the email is queued.
   - New endpoint `POST /employees/{id}/resetPassword`, returning 204. It uses the new `EmployeePermission::ResetPassword` (Admin and Manager) with `authorize_on`, so an admin can reset anyone and a manager only themselves and their direct reports. Other managers and regular users get 403.
   - The token and the email are saved in one transaction, reusing the invitation's `employee_tokens` row (purpose `set_password`) and the existing `/setPassword` flow. A new reset first marks any unused links for the employee as used, so only the newest one works. This also replaces an invitation that hasn't been accepted yet. The event key `employee:{unid}:password-reset:{token_id}` makes each reset its own email.

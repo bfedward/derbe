@@ -6,27 +6,57 @@
       {
         "ordinal": 0,
         "name": "employee_unid",
-        "type_info": "Uuid"
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "employees",
+            "name": "unid"
+          }
+        }
       },
       {
         "ordinal": 1,
         "name": "first_name",
-        "type_info": "Varchar"
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "employees",
+            "name": "first_name"
+          }
+        }
       },
       {
         "ordinal": 2,
         "name": "last_name",
-        "type_info": "Varchar"
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "employees",
+            "name": "last_name"
+          }
+        }
       },
       {
         "ordinal": 3,
         "name": "job_title",
-        "type_info": "Varchar"
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "employees",
+            "name": "job_title"
+          }
+        }
       },
       {
         "ordinal": 4,
         "name": "division_id",
-        "type_info": "Int4"
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "employees",
+            "name": "division_id"
+          }
+        }
       },
       {
         "ordinal": 5,
@@ -41,27 +71,57 @@
               ]
             }
           }
+        },
+        "origin": {
+          "Table": {
+            "table": "employees",
+            "name": "employment_type"
+          }
         }
       },
       {
         "ordinal": 6,
         "name": "location_id",
-        "type_info": "Int4"
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "employees",
+            "name": "location_id"
+          }
+        }
       },
       {
         "ordinal": 7,
         "name": "manager_unid",
-        "type_info": "Uuid"
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "employees",
+            "name": "manager_unid"
+          }
+        }
       },
       {
         "ordinal": 8,
         "name": "email",
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "employees",
+            "name": "email"
+          }
+        }
       },
       {
         "ordinal": 9,
         "name": "role!: EmployeeRole",
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "employees",
+            "name": "role"
+          }
+        }
       }
     ],
     "parameters": {

@@ -16,14 +16,14 @@ pub fn make_token(user_unid: Uuid, secret: &str) -> Result<String, jsonwebtoken:
             sub: user_unid,
             exp,
         },
-        &EncodingKey::from_secret(secret.as_bytes()),
+        &EncodingKey::from_secret(secret.as_bytes())?,
     )
 }
 
 pub fn verify_token(token: &str, secret: &str) -> Result<Claims, jsonwebtoken::errors::Error> {
     let data = decode::<Claims>(
         token,
-        &DecodingKey::from_secret(secret.as_bytes()),
+        &DecodingKey::from_secret(secret.as_bytes())?,
         &Validation::default(),
     )?;
 

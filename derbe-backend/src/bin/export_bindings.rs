@@ -32,39 +32,40 @@ use derbe_locations::dto::{
     request::{LocationCreate, LocationUpdate},
     response::LocationResponse,
 };
-use ts_rs::TS;
+use ts_rs::{Config, TS};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    CurrentUser::export_all()?;
-    SetPasswordRequest::export_all()?;
-    EmployeeRole::export_all()?;
-    DivisionCreate::export_all()?;
-    DivisionUpdate::export_all()?;
-    EmployeeCreate::export_all()?;
-    EmployeeUpdate::export_all()?;
-    LocationCreate::export_all()?;
-    LocationUpdate::export_all()?;
-    LeaveTypeCreate::export_all()?;
-    LeaveTypeUpdate::export_all()?;
-    LeaveRequestDetailsResponse::export_all()?;
-    LeaveRequestCreate::export_all()?;
-    LeaveRequestValues::export_all()?;
-    LeaveRequestUpdate::export_all()?;
-    AllLeaveRequest::export_all()?;
-    MyLeaveRequest::export_all()?;
-    TeamLeaveResponse::export_all()?;
-    LeaveRequestStatusUpdate::export_all()?;
-    DivisionResponse::export_all()?;
-    EmployeeResponse::export_all()?;
-    EmployeeDetailsResponse::export_all()?;
-    LeaveRequestResponse::export_all()?;
-    AllLeaveResponse::export_all()?;
-    AllLeaveInnerResponse::export_all()?;
-    MyLeaveResponse::export_all()?;
-    LeaveTypeResponse::export_all()?;
-    LocationResponse::export_all()?;
-    EmploymentType::export_all()?;
-    LeaveStatus::export_all()?;
-    HalfDayOptions::export_all()?;
+    let config = Config::from_env();
+    CurrentUser::export_all(&config)?;
+    SetPasswordRequest::export_all(&config)?;
+    EmployeeRole::export_all(&config)?;
+    DivisionCreate::export_all(&config)?;
+    DivisionUpdate::export_all(&config)?;
+    EmployeeCreate::export_all(&config)?;
+    EmployeeUpdate::export_all(&config)?;
+    LocationCreate::export_all(&config)?;
+    LocationUpdate::export_all(&config)?;
+    LeaveTypeCreate::export_all(&config)?;
+    LeaveTypeUpdate::export_all(&config)?;
+    LeaveRequestDetailsResponse::export_all(&config)?;
+    LeaveRequestCreate::export_all(&config)?;
+    LeaveRequestValues::export_all(&config)?;
+    LeaveRequestUpdate::export_all(&config)?;
+    AllLeaveRequest::export_all(&config)?;
+    MyLeaveRequest::export_all(&config)?;
+    TeamLeaveResponse::export_all(&config)?;
+    LeaveRequestStatusUpdate::export_all(&config)?;
+    DivisionResponse::export_all(&config)?;
+    EmployeeResponse::export_all(&config)?;
+    EmployeeDetailsResponse::export_all(&config)?;
+    LeaveRequestResponse::export_all(&config)?;
+    AllLeaveResponse::export_all(&config)?;
+    AllLeaveInnerResponse::export_all(&config)?;
+    MyLeaveResponse::export_all(&config)?;
+    LeaveTypeResponse::export_all(&config)?;
+    LocationResponse::export_all(&config)?;
+    EmploymentType::export_all(&config)?;
+    LeaveStatus::export_all(&config)?;
+    HalfDayOptions::export_all(&config)?;
     Ok(())
 }

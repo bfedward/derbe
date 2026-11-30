@@ -6,22 +6,41 @@
       {
         "ordinal": 0,
         "name": "employee_unid",
-        "type_info": "Uuid"
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "employees",
+            "name": "unid"
+          }
+        }
       },
       {
         "ordinal": 1,
         "name": "name!: std::string::String",
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": "Expression"
       },
       {
         "ordinal": 2,
         "name": "job_title",
-        "type_info": "Varchar"
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "employees",
+            "name": "job_title"
+          }
+        }
       },
       {
         "ordinal": 3,
         "name": "division!: std::string::String",
-        "type_info": "Varchar"
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "divisions",
+            "name": "name"
+          }
+        }
       },
       {
         "ordinal": 4,
@@ -36,22 +55,41 @@
               ]
             }
           }
+        },
+        "origin": {
+          "Table": {
+            "table": "employees",
+            "name": "employment_type"
+          }
         }
       },
       {
         "ordinal": 5,
         "name": "location!: std::string::String",
-        "type_info": "Varchar"
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "locations",
+            "name": "name"
+          }
+        }
       },
       {
         "ordinal": 6,
         "name": "manager!: std::option::Option<std::string::String>",
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": "Expression"
       },
       {
         "ordinal": 7,
         "name": "email!: std::string::String",
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "employees",
+            "name": "email"
+          }
+        }
       }
     ],
     "parameters": {

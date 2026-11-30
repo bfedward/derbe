@@ -6,17 +6,35 @@
       {
         "ordinal": 0,
         "name": "id",
-        "type_info": "Int4"
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "leave_requests",
+            "name": "id"
+          }
+        }
       },
       {
         "ordinal": 1,
         "name": "employee_unid",
-        "type_info": "Uuid"
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "leave_requests",
+            "name": "employee_unid"
+          }
+        }
       },
       {
         "ordinal": 2,
         "name": "leave_type_id",
-        "type_info": "Int4"
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "leave_requests",
+            "name": "leave_type_id"
+          }
+        }
       },
       {
         "ordinal": 3,
@@ -34,47 +52,101 @@
               ]
             }
           }
+        },
+        "origin": {
+          "Table": {
+            "table": "leave_requests",
+            "name": "leave_status"
+          }
         }
       },
       {
         "ordinal": 4,
         "name": "date_from",
-        "type_info": "Date"
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "leave_requests",
+            "name": "date_from"
+          }
+        }
       },
       {
         "ordinal": 5,
         "name": "date_to",
-        "type_info": "Date"
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "leave_requests",
+            "name": "date_to"
+          }
+        }
       },
       {
         "ordinal": 6,
         "name": "first_day_half",
-        "type_info": "Bool"
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "leave_requests",
+            "name": "first_day_half"
+          }
+        }
       },
       {
         "ordinal": 7,
         "name": "last_day_half",
-        "type_info": "Bool"
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "leave_requests",
+            "name": "last_day_half"
+          }
+        }
       },
       {
         "ordinal": 8,
         "name": "total_duration",
-        "type_info": "Float8"
+        "type_info": "Float8",
+        "origin": {
+          "Table": {
+            "table": "leave_requests",
+            "name": "total_duration"
+          }
+        }
       },
       {
         "ordinal": 9,
         "name": "date_requested",
-        "type_info": "Timestamptz"
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "leave_requests",
+            "name": "date_requested"
+          }
+        }
       },
       {
         "ordinal": 10,
         "name": "date_finalised",
-        "type_info": "Timestamptz"
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "leave_requests",
+            "name": "date_finalised"
+          }
+        }
       },
       {
         "ordinal": 11,
         "name": "notes",
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "leave_requests",
+            "name": "notes"
+          }
+        }
       }
     ],
     "parameters": {

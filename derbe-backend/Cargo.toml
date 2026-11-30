@@ -42,7 +42,7 @@ chrono = { version = "0.4", features = ["serde"] }
 dotenvy = "0.15.7"
 envy = "0.4"
 hex = "0.4"
-jsonwebtoken = { version = "11", features = ["rust_crypto"] }
+jsonwebtoken = { version = "12", features = ["rust_crypto"] }
 pwhash = "1"
 rand = "0.10"
 reqwest = { version = "0.13", features = ["json"] }
@@ -51,7 +51,7 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 serde_with = { version = "3.25", features = ["time_0_3"] }
 sha2 = "0.11"
-sqlx = { version = "0.8", features = ["bigdecimal", "chrono", "migrate", "postgres", "runtime-tokio-rustls", "uuid"] }
+sqlx = { version = "0.9", features = ["bigdecimal", "chrono", "migrate", "postgres", "runtime-tokio", "tls-rustls-ring-webpki", "uuid"] }
 strum = { version = "0.28", features = ["derive"] }
 thiserror = "2"
 time = "0.3"
@@ -59,8 +59,8 @@ tokio = { version = "1", features = ["full"] }
 tower-http = { version = "0.7", features = ["cors", "compression-br"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
-ts-rs = { version = "10", features = ["chrono-impl", "serde-compat", "uuid-impl"] }
-uuid = { version = "1", features = ["serde", "v4"] }
+ts-rs = { version = "12", features = ["chrono-impl", "serde-compat", "uuid-impl"] }
+uuid = { version = "1.29", features = ["serde", "v4"] }
 validator = { version = "0.21", features = ["derive"] }
 
 derbe-core = { path = "crates/derbe-core" }

@@ -6,32 +6,63 @@
       {
         "ordinal": 0,
         "name": "employee_name",
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": "Expression"
       },
       {
         "ordinal": 1,
         "name": "date_from",
-        "type_info": "Date"
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "leave_requests",
+            "name": "date_from"
+          }
+        }
       },
       {
         "ordinal": 2,
         "name": "date_to",
-        "type_info": "Date"
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "leave_requests",
+            "name": "date_to"
+          }
+        }
       },
       {
         "ordinal": 3,
         "name": "first_day_half",
-        "type_info": "Bool"
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "leave_requests",
+            "name": "first_day_half"
+          }
+        }
       },
       {
         "ordinal": 4,
         "name": "last_day_half",
-        "type_info": "Bool"
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "leave_requests",
+            "name": "last_day_half"
+          }
+        }
       },
       {
         "ordinal": 5,
         "name": "colour",
-        "type_info": "Varchar"
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "leave_types",
+            "name": "colour"
+          }
+        }
       }
     ],
     "parameters": {
