@@ -4,6 +4,8 @@ Internal development history for Derbe. Not user-facing.
 
 ## [Unreleased]
 
+- Added `SUGGESTIONS_W5.md`, the week 5 code review of `main` at `3e4551e`.
+
 - Upgraded jsonwebtoken to 12, sqlx to 0.9 and ts-rs to 12.
   - **jsonwebtoken 12:** the crypto backend is now chosen explicitly with the `rust_crypto` feature (pure Rust, so still no OpenSSL or C toolchain). `EncodingKey::from_secret` and `DecodingKey::from_secret` now return a `Result`, so `make_token` and `verify_token` in `derbe-auth/src/jwt.rs` pass the error on with `?`. Tokens and secrets are unchanged, so existing sessions stay valid.
   - **sqlx 0.9, features:** the combined `runtime-tokio-rustls` feature is gone. It's now `runtime-tokio` plus `tls-rustls-ring-webpki`, which is what `runtime-tokio-rustls` meant in 0.8: rustls with `ring` and the bundled WebPKI root certificates. All crates inherit this from the workspace dependency.
