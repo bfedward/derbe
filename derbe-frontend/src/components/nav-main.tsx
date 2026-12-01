@@ -16,6 +16,7 @@ import {
   SidebarMenuSub,
   SidebarMenuSubButton,
   SidebarMenuSubItem,
+  useSidebar,
 } from "@/components/ui/sidebar";
 
 export type NavMainItem = {
@@ -26,6 +27,7 @@ export type NavMainItem = {
 };
 
 export function NavMain({ items }: { items: NavMainItem[] }) {
+  const { setOpenMobile } = useSidebar();
   const activeItemTitle = items.find((item) => item.isActive)?.title;
   const [openItemTitle, setOpenItemTitle] = useState(activeItemTitle);
 
@@ -58,7 +60,7 @@ export function NavMain({ items }: { items: NavMainItem[] }) {
                   {item.items.map((subItem) => (
                     <SidebarMenuSubItem key={subItem.url}>
                       <SidebarMenuSubButton asChild isActive={subItem.isActive}>
-                        <Link to={subItem.url}>
+                        <Link to={subItem.url} onClick={() => setOpenMobile(false)}>
                           <span>{subItem.title}</span>
                         </Link>
                       </SidebarMenuSubButton>
