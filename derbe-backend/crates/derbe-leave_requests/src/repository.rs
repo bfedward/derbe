@@ -54,6 +54,35 @@ pub async fn get_by_id(id: i32, ctx: &AppState) -> Result<LeaveRequest, AppError
     .ok_or_else(|| AppError::EntityNotFound(id, ENTITY.to_owned()))
 }
 
+/// The leave request as it is now, with its row locked until the transaction ends.
+/// An edit to the same request waits until then.
+pub async fn get_for_update(conn: &mut PgConnection, id: i32) -> Result<LeaveRequest, AppError> {
+    sqlx::query_as!(
+        LeaveRequest,
+        r#"
+            SELECT id,
+                   employee_unid,
+                   leave_type_id,
+                   leave_status AS "leave_status!: LeaveStatus",
+                   date_from,
+                   date_to,
+                   first_day_half,
+                   last_day_half,
+                   total_duration,
+                   date_requested,
+                   date_finalised,
+                   notes
+            FROM leave_requests
+            WHERE id = $1
+            FOR UPDATE
+        "#,
+        id,
+    )
+    .fetch_optional(&mut *conn)
+    .await?
+    .ok_or_else(|| AppError::EntityNotFound(id, ENTITY.to_owned()))
+}
+
 pub async fn list(ctx: &AppState) -> Result<Vec<LeaveRequest>, AppError> {
     Ok(sqlx::query_as!(
         LeaveRequest,
@@ -98,6 +127,7 @@ pub async fn get_names(id: i32, ctx: &AppState) -> Result<LeaveRequestNames, App
 pub async fn create(
     conn: &mut PgConnection,
     dto: LeaveRequestCreate,
+    total_duration: f64,
 ) -> Result<LeaveRequest, AppError> {
     Ok(sqlx::query_as!(
         LeaveRequest,
@@ -134,7 +164,7 @@ pub async fn create(
         dto.values.date_to,
         dto.values.first_day_half,
         dto.values.last_day_half,
-        dto.values.total_duration,
+        total_duration,
         dto.date_requested,
         dto.date_finalised,
         dto.notes
@@ -146,22 +176,22 @@ pub async fn create(
 pub async fn update(
     id: i32,
     dto: LeaveRequestUpdate,
+    total_duration: f64,
     ctx: &AppState,
 ) -> Result<LeaveRequest, AppError> {
     sqlx::query_as!(
         LeaveRequest,
         r#"
             UPDATE leave_requests
-            SET employee_unid = $1,
-                leave_type_id = $2,
-                date_from = $3,
-                date_to = $4,
-                first_day_half = $5,
-                last_day_half = $6,
-                total_duration = $7,
-                date_requested = $8,
-                notes = $9
-            WHERE id = $10
+            SET leave_type_id = $1,
+                date_from = $2,
+                date_to = $3,
+                first_day_half = $4,
+                last_day_half = $5,
+                total_duration = $6,
+                notes = $7
+            WHERE id = $8
+              AND leave_status = $9
             RETURNING id, 
                 employee_unid, 
                 leave_type_id, 
@@ -175,20 +205,23 @@ pub async fn update(
                 date_finalised,
                 notes
             "#,
-        dto.employee_unid,
         dto.leave_type_id,
         dto.values.date_from,
         dto.values.date_to,
         dto.values.first_day_half,
         dto.values.last_day_half,
-        dto.values.total_duration,
-        dto.date_requested,
+        total_duration,
         dto.notes,
-        id
+        id,
+        LeaveStatus::MoreInfoReq as LeaveStatus
     )
     .fetch_optional(&ctx.pool)
     .await?
-    .ok_or_else(|| AppError::EntityNotFound(id, ENTITY.to_owned()))
+    .ok_or_else(|| {
+        AppError::Conflict(
+            "This leave request was changed by someone else. Reload and try again.".to_owned(),
+        )
+    })
 }
 
 pub async fn update_status(
@@ -335,24 +368,24 @@ pub async fn get_team_leave(
 }
 
 pub async fn ensure_no_accepted_leave_conflict(
+    conn: &mut PgConnection,
     employee_unid: Uuid,
     date_from: NaiveDate,
     date_to: NaiveDate,
-    ctx: &AppState,
 ) -> Result<(), AppError> {
     let exists = sqlx::query_scalar!(
-        "SELECT EXISTS(SELECT 1 
-                FROM leave_requests 
-                WHERE employee_unid = $1 
+        "SELECT EXISTS(SELECT 1
+                FROM leave_requests
+                WHERE employee_unid = $1
                 AND leave_status = $2
-                AND date_from BETWEEN $3 AND $4 
-                AND date_to BETWEEN $3 AND $4)",
+                AND date_from <= $4
+                AND date_to >= $3)",
         employee_unid,
         LeaveStatus::Accepted as LeaveStatus,
         date_from,
         date_to
     )
-    .fetch_one(&ctx.pool)
+    .fetch_one(&mut *conn)
     .await?
     .unwrap_or(false);
 
@@ -363,6 +396,16 @@ pub async fn ensure_no_accepted_leave_conflict(
             "Employee has an Accepted leave request within this date range".to_owned(),
         ))
     }
+}
+
+pub async fn lock_employee(conn: &mut PgConnection, unid: Uuid) -> Result<(), AppError> {
+    sqlx::query_scalar!(
+        "SELECT unid FROM employees WHERE unid = $1 FOR NO KEY UPDATE",
+        unid
+    )
+    .fetch_one(&mut *conn)
+    .await?;
+    Ok(())
 }
 
 pub async fn get_all_leave(

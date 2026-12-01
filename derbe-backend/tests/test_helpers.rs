@@ -360,8 +360,7 @@ pub async fn post_leave_request(
             "date_from": "2030-05-20",
             "date_to": "2030-05-24",
             "first_day_half": false,
-            "last_day_half": false,
-            "total_duration": 5.0,
+            "last_day_half": false
         },
         "date_requested": "2030-05-11T13:48:48.739+00:00",
         "date_finalised": null,
@@ -374,6 +373,54 @@ pub async fn post_leave_request(
         .send()
         .await
         .expect("Failed to create leave request")
+}
+
+/// Creates a pending leave request for `owner` from `date_from` to `date_to`.
+pub async fn leave_request(
+    app: &TestApp,
+    admin: &Client,
+    owner: Uuid,
+    leave_type_id: &Value,
+    date_from: &str,
+    date_to: &str,
+) -> Value {
+    let response = admin
+        .post(format!("{}/leaveRequests", app.address))
+        .json(&json!({
+            "employee_unid": owner,
+            "leave_type_id": leave_type_id,
+            "leave_status": "Pending",
+            "values": {
+                "date_from": date_from,
+                "date_to": date_to,
+                "first_day_half": false,
+                "last_day_half": false
+            },
+            "date_requested": "2030-01-10T09:00:00+00:00",
+            "date_finalised": null,
+            "notes": null,
+        }))
+        .send()
+        .await
+        .unwrap();
+    let status = response.status();
+    let body = get_response_body_as_json(response).await;
+    assert_eq!(status, StatusCode::CREATED, "creating leave: {body}");
+    body
+}
+
+/// Creates a leave request for `owner` and accepts it as the admin.
+pub async fn accepted_leave(
+    app: &TestApp,
+    admin: &Client,
+    owner: Uuid,
+    leave_type_id: &Value,
+    date_from: &str,
+    date_to: &str,
+) {
+    let leave = leave_request(app, admin, owner, leave_type_id, date_from, date_to).await;
+    let response = put_status(admin, app, &leave["id"], "Accepted").await;
+    assert_eq!(response.status(), StatusCode::OK, "accepting leave");
 }
 
 pub async fn put_status(client: &Client, app: &TestApp, id: &Value, status: &str) -> Response {

@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n            UPDATE leave_requests\n            SET employee_unid = $1,\n                leave_type_id = $2,\n                date_from = $3,\n                date_to = $4,\n                first_day_half = $5,\n                last_day_half = $6,\n                total_duration = $7,\n                date_requested = $8,\n                notes = $9\n            WHERE id = $10\n            RETURNING id, \n                employee_unid, \n                leave_type_id, \n                leave_status AS \"leave_status!: LeaveStatus\", \n                date_from, \n                date_to,\n                first_day_half, \n                last_day_half, \n                total_duration,\n                date_requested,\n                date_finalised,\n                notes\n            ",
+  "query": "\n            UPDATE leave_requests\n            SET leave_type_id = $1,\n                date_from = $2,\n                date_to = $3,\n                first_day_half = $4,\n                last_day_half = $5,\n                total_duration = $6,\n                notes = $7\n            WHERE id = $8\n              AND leave_status = $9\n            RETURNING id, \n                employee_unid, \n                leave_type_id, \n                leave_status AS \"leave_status!: LeaveStatus\", \n                date_from, \n                date_to,\n                first_day_half, \n                last_day_half, \n                total_duration,\n                date_requested,\n                date_finalised,\n                notes\n            ",
   "describe": {
     "columns": [
       {
@@ -151,16 +151,28 @@
     ],
     "parameters": {
       "Left": [
-        "Uuid",
         "Int4",
         "Date",
         "Date",
         "Bool",
         "Bool",
         "Float8",
-        "Timestamptz",
         "Text",
-        "Int4"
+        "Int4",
+        {
+          "Custom": {
+            "name": "valid_leave_statuses",
+            "kind": {
+              "Enum": [
+                "Pending",
+                "MoreInfoReq",
+                "Cancelled",
+                "Rejected",
+                "Accepted"
+              ]
+            }
+          }
+        }
       ]
     },
     "nullable": [
@@ -178,5 +190,5 @@
       true
     ]
   },
-  "hash": "97502b68bd442981df2c51a07b9ae4912b057234bc2b51175a74c0611f440c66"
+  "hash": "3b05dc9cec43b4b72e06b6c7c27413656e40c68a5703a516513b1d7160ce4f06"
 }

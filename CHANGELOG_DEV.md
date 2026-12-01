@@ -4,6 +4,33 @@ Internal development history for Derbe. Not user-facing.
 
 ## [Unreleased]
 
+- Deleted `derbe-frontend/src/bindings/CreatedEmployeeResponse.ts`. The backend no longer exports that type, and ts-rs never removes bindings it has stopped generating.
+
+- Fixed overlapping accepted leave only being detected in one case (SUGGESTIONS_W5 item 1). `ensure_no_accepted_leave_conflict` asked whether an accepted request sat entirely inside the new one (`date_from BETWEEN … AND date_to BETWEEN …`), so a request partly overlapping accepted leave, or sitting inside it, could still be accepted. It now uses the overlap check that My Leave and All Leave already use: `date_from <= $4 AND date_to >= $3`. Two half days on the same date also count as overlapping, which is still an open question.
+
+- An edit can no longer move a leave request to another employee or change when it was requested (item 2). The permission check looked at the request's current owner, but the `UPDATE` wrote the `employee_unid` and `date_requested` sent by the client. `LeaveRequestUpdate` now has only `leave_type_id`, `values` and `notes`, and `LeaveRequestUpdateRaw` and its `TryFrom` are gone.
+  - Fixed `validate_update` checking the leave type's id against the `leave_requests` table: it called this crate's own `ensure_exists` instead of `leave_types::service::ensure_exists`. Tests passed by coincidence, because a fresh database gave the first leave type and the first leave request the same id. Changing a request's leave type in real use would have failed with "Leave request … not found".
+
+- The server now works out every request's duration, and the client no longer sends one (item 3). `total_duration` was stored exactly as the browser sent it, so any client could save a two-day request as 100 days. And `#[validate(range(min = 1.0))]` refused a single half day (0.5), which the form allows.
+  - `total_duration` is removed from `LeaveRequestValues` and its TypeScript binding. The duration is still in every response, as the value actually saved.
+  - `LeaveRequestValues::working_days()` returns the weekdays from `date_from` to `date_to`, less half a day for each half-day option, never below 0. `create` and `update` pass that result to the repository. A request covering no working day (a weekend, both halves of a single day, or `date_to` before `date_from`) is refused with 400.
+  - Removed `calculate_requested_days`, which stored its answer in the DTO, and the unused getters, setters and `Default` on `LeaveRequestValues`.
+  - The leave form no longer sends a duration. It still shows one as a preview, and disables Submit when the preview is 0.
+
+- Two overlapping requests can no longer both be accepted at the same moment (item 4, from `TODO.md`). The conflict check used to run on the pool before the transaction started, so two acceptances could each find no conflict and both commit. Accepting now runs, inside the transaction:
+  - `lock_employee` (`SELECT … FOR NO KEY UPDATE` on the employee row), so decisions for one employee happen one at a time;
+  - `get_for_update` (`SELECT … FOR UPDATE` on the request), so the conflict check uses the request's dates as they are now, not as they were read before the lock. An edit saved while the acceptance waited is checked too, and a new edit waits until the decision commits.
+  - The conflict check and the employee lookup are removed from `validate_status_update_rules`.
+
+- An edit to a More Info Required request only saves if the request is still More Info Required at the moment of writing: `repository::update` now has `AND leave_status = 'MoreInfoReq'` in its `WHERE` clause. The handler's check alone could pass just before the request was accepted, and the edit would then write unchecked dates onto an accepted request. A request decided in the meantime now returns 409, with the same message `update_status` uses: "This leave request was changed by someone else. Reload and try again."
+
+- Tests:
+  - **New `leave_conflict_it.rs`:** a partly overlapping request and a request inside accepted leave can't be accepted; only one of two overlapping requests accepted at the same moment succeeds; an acceptance waiting on an uncommitted edit checks the edited dates; an edit to a request that was accepted in the meantime returns `Conflict` and leaves the accepted dates unchanged.
+  - **`leave_request_controller_it.rs`:** the server works out the duration (0.5 for a single half day, 2.0 for two days).
+  - **`permissions_it.rs`:** an edit can't move a request to another employee; an edit can change the leave type, using a leave type id that isn't also a leave request's id.
+  - **Unit tests in `dto/request.rs` for `working_days`:** weekdays only, half days, a weekend, both halves of one day, and dates in the wrong order.
+  - `leave_request` and `accepted_leave` moved from `all_leave_it.rs` to `test_helpers.rs`, so both files can use them. The helpers and tests no longer send `total_duration`.
+
 - Added `SUGGESTIONS_W5.md`, the week 5 code review of `main` at `3e4551e`.
 
 - Upgraded jsonwebtoken to 12, sqlx to 0.9 and ts-rs to 12.

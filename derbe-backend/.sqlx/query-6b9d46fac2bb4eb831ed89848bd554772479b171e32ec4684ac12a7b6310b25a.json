@@ -1,0 +1,173 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT id,\n                   employee_unid,\n                   leave_type_id,\n                   leave_status AS \"leave_status!: LeaveStatus\",\n                   date_from,\n                   date_to,\n                   first_day_half,\n                   last_day_half,\n                   total_duration,\n                   date_requested,\n                   date_finalised,\n                   notes\n            FROM leave_requests\n            WHERE id = $1\n            FOR UPDATE\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "leave_requests",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "employee_unid",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "leave_requests",
+            "name": "employee_unid"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "leave_type_id",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "leave_requests",
+            "name": "leave_type_id"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "leave_status!: LeaveStatus",
+        "type_info": {
+          "Custom": {
+            "name": "valid_leave_statuses",
+            "kind": {
+              "Enum": [
+                "Pending",
+                "MoreInfoReq",
+                "Cancelled",
+                "Rejected",
+                "Accepted"
+              ]
+            }
+          }
+        },
+        "origin": {
+          "Table": {
+            "table": "leave_requests",
+            "name": "leave_status"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "date_from",
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "leave_requests",
+            "name": "date_from"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "date_to",
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "leave_requests",
+            "name": "date_to"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "first_day_half",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "leave_requests",
+            "name": "first_day_half"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "last_day_half",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "leave_requests",
+            "name": "last_day_half"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "total_duration",
+        "type_info": "Float8",
+        "origin": {
+          "Table": {
+            "table": "leave_requests",
+            "name": "total_duration"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "date_requested",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "leave_requests",
+            "name": "date_requested"
+          }
+        }
+      },
+      {
+        "ordinal": 10,
+        "name": "date_finalised",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "leave_requests",
+            "name": "date_finalised"
+          }
+        }
+      },
+      {
+        "ordinal": 11,
+        "name": "notes",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "leave_requests",
+            "name": "notes"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int4"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      true
+    ]
+  },
+  "hash": "6b9d46fac2bb4eb831ed89848bd554772479b171e32ec4684ac12a7b6310b25a"
+}

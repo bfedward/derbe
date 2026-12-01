@@ -1,7 +1,4 @@
-use crate::dto::{
-    request::{LeaveRequestUpdate, LeaveRequestValues},
-    response::LeaveRequestResponse,
-};
+use crate::dto::response::LeaveRequestResponse;
 use chrono::NaiveDate;
 use derbe_core::model::LeaveStatus;
 use serde::{Deserialize, Serialize};
@@ -43,24 +40,6 @@ pub struct LeaveRequest {
     pub date_requested: DateTime<Utc>,
     pub date_finalised: Option<DateTime<Utc>>,
     pub notes: Option<String>,
-}
-
-impl From<LeaveRequest> for LeaveRequestUpdate {
-    fn from(value: LeaveRequest) -> Self {
-        Self {
-            employee_unid: value.employee_unid,
-            leave_type_id: value.leave_type_id,
-            values: LeaveRequestValues {
-                date_from: value.date_from,
-                date_to: value.date_to,
-                first_day_half: value.first_day_half,
-                last_day_half: value.last_day_half,
-                total_duration: value.total_duration,
-            },
-            date_requested: value.date_requested,
-            notes: value.notes,
-        }
-    }
 }
 
 impl From<LeaveRequest> for LeaveRequestResponse {

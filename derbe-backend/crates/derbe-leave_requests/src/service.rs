@@ -16,7 +16,7 @@ use crate::{
     dto::{
         request::{
             AllLeaveRequest, LeaveRequestCreate, LeaveRequestStatusUpdate, LeaveRequestUpdate,
-            MyLeaveRequest,
+            LeaveRequestValues, MyLeaveRequest,
         },
         response::{AllLeaveResponse, MyLeaveResponse, TeamLeaveResponse},
     },
@@ -52,9 +52,10 @@ pub async fn create(
     ctx: &AppState,
 ) -> Result<LeaveRequest, AppError> {
     validate_create(&dto, ctx).await?;
+    let total_duration = requested_days(&dto.values)?;
 
     let mut tx = ctx.pool.begin().await?;
-    let leave_request = repository::create(&mut tx, dto).await?;
+    let leave_request = repository::create(&mut tx, dto, total_duration).await?;
     let details = repository::get_email_details(&mut tx, leave_request.id, created_by).await?;
 
     match (details.manager_unid, details.manager_email.as_deref()) {
@@ -102,8 +103,6 @@ pub fn validate_new_request(dto: &LeaveRequestCreate) -> Result<(), AppError> {
         ));
     }
 
-    // is entity.total_duration correct given date_from, date_to, first/last day half etc?
-
     if dto.date_finalised.is_some() {
         return Err(AppError::ValidationFailed(
             "New leave requests cannot have a finalised date".to_owned(),
@@ -119,25 +118,12 @@ async fn validate_status_update_rules(
     ctx: &AppState,
 ) -> Result<LeaveRequest, AppError> {
     let existing_entity = get_by_id(id, ctx).await?;
-    let employee = employees::service::get_by_id(existing_entity.employee_unid, ctx).await?;
 
     if !&existing_entity.leave_status.can_become(dto.leave_status) {
         return Err(AppError::ValidationFailed(format!(
             "Cannot move from {} to {}",
             existing_entity.leave_status, dto.leave_status
         )));
-    }
-
-    if dto.leave_status == LeaveStatus::Accepted
-        && existing_entity.leave_status != LeaveStatus::Accepted
-    {
-        repository::ensure_no_accepted_leave_conflict(
-            employee.employee_unid,
-            existing_entity.date_from,
-            existing_entity.date_to,
-            ctx,
-        )
-        .await?;
     }
 
     Ok(existing_entity)
@@ -176,8 +162,9 @@ pub async fn update(
     dto: LeaveRequestUpdate,
     ctx: &AppState,
 ) -> Result<LeaveRequest, AppError> {
-    validate_update(id, &dto, ctx).await?;
-    repository::update(id, dto, ctx).await
+    validate_update(&dto, ctx).await?;
+    let total_duration = requested_days(&dto.values)?;
+    repository::update(id, dto, total_duration, ctx).await
 }
 
 pub async fn update_leave_request_status(
@@ -190,6 +177,20 @@ pub async fn update_leave_request_status(
     let old_status = existing.leave_status;
 
     let mut tx = ctx.pool.begin().await?;
+    if request.leave_status == LeaveStatus::Accepted {
+        // The employee lock makes decisions for one employee run one at a time.
+        repository::lock_employee(&mut tx, existing.employee_unid).await?;
+        // The request's dates may have been edited since `existing` was read, so check
+        // them as they are now. The row lock makes any new edit wait until this commits.
+        let current = repository::get_for_update(&mut tx, id).await?;
+        repository::ensure_no_accepted_leave_conflict(
+            &mut tx,
+            current.employee_unid,
+            current.date_from,
+            current.date_to,
+        )
+        .await?;
+    }
     let updated = repository::update_status(&mut tx, id, old_status, request).await?;
 
     let is_decision = matches!(
@@ -224,12 +225,17 @@ pub async fn update_leave_request_status(
     Ok(updated)
 }
 
-pub async fn validate_update(
-    id: i32,
-    dto: &LeaveRequestUpdate,
-    ctx: &AppState,
-) -> Result<(), AppError> {
-    get_by_id(id, ctx).await?;
-    ensure_related_entities_exist(dto.employee_unid, dto.leave_type_id, ctx).await?;
-    Ok(())
+pub async fn validate_update(dto: &LeaveRequestUpdate, ctx: &AppState) -> Result<(), AppError> {
+    leave_types::service::ensure_exists(dto.leave_type_id, ctx).await
+}
+
+/// The working days the request covers. A request must cover at least half a day.
+fn requested_days(values: &LeaveRequestValues) -> Result<f64, AppError> {
+    let days = values.working_days();
+    if days <= 0.0 {
+        return Err(AppError::ValidationFailed(
+            "The request does not cover any working day".to_owned(),
+        ));
+    }
+    Ok(days)
 }

@@ -706,8 +706,7 @@ async fn a_pending_leave_request_cannot_be_edited() {
                 "date_from": "2030-05-20",
                 "date_to": "2030-05-21",
                 "first_day_half": false,
-                "last_day_half": false,
-                "total_duration": 2.0,
+                "last_day_half": false
             },
             "date_requested": "2030-05-11T13:48:48.739+00:00",
             "notes": "Trying to change it",
@@ -718,6 +717,79 @@ async fn a_pending_leave_request_cannot_be_edited() {
 
     assert_eq!(response.status(), StatusCode::BAD_REQUEST);
 
+    cleanup_test_app(app).await;
+}
+
+#[tokio::test]
+async fn an_update_cannot_move_a_request_to_another_employee() {
+    let app = spawn_app().await;
+    let (_admin, admin_client) = login_as(&app, Admin).await;
+    let leave_type = create_leave_type("Annual", &admin_client, &app).await;
+    let (user, client) = login_as(&app, RegularUser).await;
+    let other = seed_employee(&app, "Sam", RegularUser, None).await;
+
+    let leave = pending_leave_request(&app, &admin_client, user.unid, &leave_type["id"]).await;
+    set_status(&app, &admin_client, &leave["id"], "MoreInfoReq").await;
+
+    let response = client
+        .put(format!("{}/leaveRequests/{}", app.address, leave["id"]))
+        .json(&json!({
+            "employee_unid": other.unid,
+            "leave_type_id": leave_type["id"],
+            "values": {
+                "date_from": "2030-05-20",
+                "date_to": "2030-05-21",
+                "first_day_half": false,
+                "last_day_half": false
+            },
+            "date_requested": "2030-05-11T13:48:48.739+00:00",
+            "notes": null,
+        }))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+
+    let owner: Uuid = sqlx::query_scalar("SELECT employee_unid FROM leave_requests WHERE id = $1")
+        .bind(leave["id"].as_i64().unwrap() as i32)
+        .fetch_one(&app.ctx.pool)
+        .await
+        .unwrap();
+    assert_eq!(owner, user.unid);
+    cleanup_test_app(app).await;
+}
+
+#[tokio::test]
+async fn an_update_can_change_the_leave_type() {
+    let app = spawn_app().await;
+    let (_admin, admin_client) = login_as(&app, Admin).await;
+    let annual = create_leave_type("Annual", &admin_client, &app).await;
+    let sick = create_leave_type("Sick", &admin_client, &app).await;
+    let (user, client) = login_as(&app, RegularUser).await;
+
+    // The only leave request has id 1, and Sick has id 2, so the two ids can't line up by chance.
+    let leave = pending_leave_request(&app, &admin_client, user.unid, &annual["id"]).await;
+    set_status(&app, &admin_client, &leave["id"], "MoreInfoReq").await;
+
+    let response = client
+        .put(format!("{}/leaveRequests/{}", app.address, leave["id"]))
+        .json(&json!({
+            "leave_type_id": sick["id"],
+            "values": {
+                "date_from": "2030-05-20",
+                "date_to": "2030-05-21",
+                "first_day_half": false,
+                "last_day_half": false
+            },
+            "notes": null,
+        }))
+        .send()
+        .await
+        .unwrap();
+
+    assert_eq!(response.status(), StatusCode::OK);
+    let body = get_response_body_as_json(response).await;
+    assert_eq!(body["leave_type_id"], sick["id"]);
     cleanup_test_app(app).await;
 }
 

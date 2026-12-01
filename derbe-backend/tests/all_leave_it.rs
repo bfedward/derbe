@@ -3,63 +3,13 @@
 
 use derbe_core::model::EmployeeRole::{Admin, RegularUser};
 use reqwest::{Client, StatusCode};
-use serde_json::{Value, json};
+use serde_json::json;
 use test_helpers::{
-    TestApp, cleanup_test_app, create_leave_type, get_response_body_as_json, login_as, put_status,
-    seed_employee, spawn_app,
+    TestApp, accepted_leave, cleanup_test_app, create_leave_type, get_response_body_as_json,
+    leave_request, login_as, seed_employee, spawn_app,
 };
-use uuid::Uuid;
 
 mod test_helpers;
-
-/// Creates a pending leave request for `owner` from `date_from` to `date_to`.
-async fn leave_request(
-    app: &TestApp,
-    admin: &Client,
-    owner: Uuid,
-    leave_type_id: &Value,
-    date_from: &str,
-    date_to: &str,
-) -> Value {
-    let response = admin
-        .post(format!("{}/leaveRequests", app.address))
-        .json(&json!({
-            "employee_unid": owner,
-            "leave_type_id": leave_type_id,
-            "leave_status": "Pending",
-            "values": {
-                "date_from": date_from,
-                "date_to": date_to,
-                "first_day_half": false,
-                "last_day_half": false,
-                "total_duration": 5.0,
-            },
-            "date_requested": "2030-01-10T09:00:00+00:00",
-            "date_finalised": null,
-            "notes": null,
-        }))
-        .send()
-        .await
-        .unwrap();
-    let status = response.status();
-    let body = get_response_body_as_json(response).await;
-    assert_eq!(status, StatusCode::CREATED, "creating leave: {body}");
-    body
-}
-
-/// Creates a leave request for `owner` and accepts it as the admin.
-async fn accepted_leave(
-    app: &TestApp,
-    admin: &Client,
-    owner: Uuid,
-    leave_type_id: &Value,
-    date_from: &str,
-    date_to: &str,
-) {
-    let leave = leave_request(app, admin, owner, leave_type_id, date_from, date_to).await;
-    let response = put_status(admin, app, &leave["id"], "Accepted").await;
-    assert_eq!(response.status(), StatusCode::OK, "accepting leave");
-}
 
 /// (employee_name, date_from, date_to) for every leave in the range, sorted.
 async fn all_leave(

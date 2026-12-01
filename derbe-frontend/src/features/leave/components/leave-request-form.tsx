@@ -172,11 +172,6 @@ export function LeaveRequestForm({
           date_from: values.date_from,
           date_to: values.date_to,
           ...halfDayFlags(values.half_days),
-          total_duration: leaveDuration(
-            values.date_from,
-            values.date_to,
-            values.half_days,
-          ),
         },
         date_requested: new Date().toISOString(),
         date_finalised: null,

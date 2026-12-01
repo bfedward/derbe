@@ -61,115 +61,32 @@ pub struct LeaveRequestValues {
     pub date_to: NaiveDate,
     pub first_day_half: bool,
     pub last_day_half: bool,
-    #[validate(range(min = 1.0))]
-    pub total_duration: f64,
-}
-
-impl Default for LeaveRequestValues {
-    fn default() -> Self {
-        LeaveRequestValues {
-            date_from: Utc::now().date_naive(),
-            date_to: Utc::now().date_naive(),
-            first_day_half: false,
-            last_day_half: false,
-            total_duration: 0.0,
-        }
-    }
 }
 
 impl LeaveRequestValues {
-    pub fn get_date_from(&self) -> NaiveDate {
-        self.date_from
-    }
-
-    pub fn set_date_from(&mut self, date_from: NaiveDate) {
-        self.date_from = date_from;
-        self.calculate_requested_days();
-    }
-
-    pub fn get_date_to(&self) -> NaiveDate {
-        self.date_to
-    }
-
-    pub fn set_date_to(&mut self, date_to: NaiveDate) {
-        self.date_to = date_to;
-        self.calculate_requested_days();
-    }
-
-    pub fn get_first_last_day_half(&self) -> (bool, bool) {
-        (self.first_day_half, self.last_day_half)
-    }
-
-    pub fn set_first_last_day_half(&mut self, hdo: (bool, bool)) {
-        (self.first_day_half, self.last_day_half) = hdo;
-        self.calculate_requested_days();
-    }
-
-    pub fn get_total_duration(&self) -> f64 {
-        self.total_duration
-    }
-
-    pub fn calculate_requested_days(&mut self) {
-        let mut duration_in_days = 0.0;
-
-        let mut current_date = self.date_from;
-        while current_date <= self.date_to {
-            if current_date.weekday() != Weekday::Sat && current_date.weekday() != Weekday::Sun {
-                duration_in_days += 1.0;
+    /// The working days requested: weekdays from `date_from` to `date_to`, less half a day
+    /// for each half-day option. Never negative.
+    pub fn working_days(&self) -> f64 {
+        let mut days = 0.0;
+        let mut date = self.date_from;
+        while date <= self.date_to {
+            if !matches!(date.weekday(), Weekday::Sat | Weekday::Sun) {
+                days += 1.0;
             }
-            current_date += Duration::days(1);
+            date += Duration::days(1);
         }
-
-        // Adjust for half day options
-        duration_in_days -=
-            HalfDayOptions::from_bools((self.first_day_half, self.last_day_half)).to_f64();
-
-        // Ensure duration_in_days is non-negative
-        if duration_in_days < 0.0 {
-            duration_in_days = 0.0;
-        }
-
-        self.total_duration = duration_in_days;
+        let half_days = HalfDayOptions::from_bools((self.first_day_half, self.last_day_half));
+        (days - half_days.to_f64()).max(0.0)
     }
 }
 
 #[derive(Validate, Debug, Clone, Deserialize, TS)]
-#[serde(try_from = "LeaveRequestUpdateRaw")]
 #[ts(export)]
 pub struct LeaveRequestUpdate {
-    #[ts(type = "string")]
-    pub employee_unid: Uuid,
     pub leave_type_id: i32,
     #[validate(nested)]
     pub values: LeaveRequestValues,
-    pub date_requested: DateTime<Utc>,
     pub notes: Option<String>,
-}
-
-#[derive(Deserialize)]
-struct LeaveRequestUpdateRaw {
-    pub employee_unid: String,
-    pub leave_type_id: i32,
-    pub values: LeaveRequestValues,
-    pub date_requested: DateTime<Utc>,
-    pub notes: Option<String>,
-}
-
-impl TryFrom<LeaveRequestUpdateRaw> for LeaveRequestUpdate {
-    type Error = AppError;
-
-    fn try_from(raw: LeaveRequestUpdateRaw) -> Result<Self, Self::Error> {
-        let employee_unid = Uuid::parse_str(&raw.employee_unid)
-            .map_err(|_| AppError::InvalidUuid(raw.employee_unid))?;
-
-        Ok(Self {
-            employee_unid,
-            leave_type_id: raw.leave_type_id,
-            values: raw.values,
-            date_requested: raw.date_requested,
-            notes: raw.notes,
-        })
-    }
 }
 
 #[derive(Debug, Deserialize, TS)]
@@ -193,4 +110,42 @@ pub struct MyLeaveRequest {
     pub leave_statuses: Option<Vec<LeaveStatus>>,
     pub date_from: NaiveDate,
     pub date_to: NaiveDate,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::LeaveRequestValues;
+
+    fn days(from: &str, to: &str, first_half: bool, last_half: bool) -> f64 {
+        LeaveRequestValues {
+            date_from: from.parse().unwrap(),
+            date_to: to.parse().unwrap(),
+            first_day_half: first_half,
+            last_day_half: last_half,
+        }
+        .working_days()
+    }
+
+    #[test]
+    fn counts_weekdays_only() {
+        // Monday 3 June to Monday 10 June 2030: six weekdays, the weekend not counted.
+        assert_eq!(days("2030-06-03", "2030-06-10", false, false), 6.0);
+    }
+
+    #[test]
+    fn half_days_take_off_half_a_day_each() {
+        assert_eq!(days("2030-06-03", "2030-06-03", true, false), 0.5);
+        assert_eq!(days("2030-06-03", "2030-06-07", true, true), 4.0);
+    }
+
+    #[test]
+    fn a_weekend_or_both_halves_of_one_day_is_zero() {
+        assert_eq!(days("2030-06-08", "2030-06-09", false, false), 0.0);
+        assert_eq!(days("2030-06-03", "2030-06-03", true, true), 0.0);
+    }
+
+    #[test]
+    fn dates_in_the_wrong_order_are_zero() {
+        assert_eq!(days("2030-06-07", "2030-06-03", false, false), 0.0);
+    }
 }
