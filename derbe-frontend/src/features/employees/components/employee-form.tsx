@@ -17,7 +17,8 @@ import {
 import type { CurrentUser } from "@/bindings/CurrentUser";
 import type { DivisionResponse } from "@/bindings/DivisionResponse";
 import type { EmployeeResponse } from "@/bindings/EmployeeResponse";
-import type { EmployeeRole } from "@/bindings/EmployeeRole";
+import { EmployeeRole } from "@/bindings/EmployeeRole";
+import { EmploymentType } from "@/bindings/EmploymentType";
 import type { LocationResponse } from "@/bindings/LocationResponse";
 import { PageHeading } from "@/components/page-heading";
 import { ErrorAlert, QueryMessage } from "@/components/query-message";
@@ -118,7 +119,7 @@ function defaultValuesFor(
       manager_unid: employee.manager_unid,
       email: employee.email,
       // Not sent on update. The Role field shows `employee.role` instead.
-      role: "RegularUser",
+      role: EmployeeRole.RegularUser,
     };
   }
   return {
@@ -126,12 +127,12 @@ function defaultValuesFor(
     last_name: "",
     job_title: "",
     division_id: 0,
-    employment_type: "Permanent",
+    employment_type: EmploymentType.Permanent,
     location_id: 0,
     // A manager's new hire always reports to them.
-    manager_unid: currentUser.role === "Manager" ? currentUser.unid : null,
+    manager_unid: currentUser.role === EmployeeRole.Manager ? currentUser.unid : null,
     email: "",
-    role: "RegularUser",
+    role: EmployeeRole.RegularUser,
   };
 }
 
@@ -148,8 +149,8 @@ function EmployeeFormFields({
   divisions: DivisionResponse[];
   locations: LocationResponse[];
 }) {
-  const isAdmin = currentUser.role === "Admin";
-  const isManager = currentUser.role === "Manager";
+  const isAdmin = currentUser.role === EmployeeRole.Admin;
+  const isManager = currentUser.role === EmployeeRole.Manager;
   const isEditing = employee !== undefined;
 
   const navigate = useNavigate();

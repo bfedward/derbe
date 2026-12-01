@@ -8,6 +8,7 @@ import {
   locationsQueryOptions,
 } from "@/api";
 import type { EmployeeResponse } from "@/bindings/EmployeeResponse";
+import { EmployeeRole } from "@/bindings/EmployeeRole";
 import { OrganisationChart } from "@/components/my-components/organisation-chart";
 import { PageHeading } from "@/components/page-heading";
 import { QueryMessage } from "@/components/query-message";
@@ -33,7 +34,8 @@ import { ROUTES } from "@/routes";
 export function OrganisationPage() {
   const { data: currentUser } = useQuery(currentUserQueryOptions());
   const isAdminOrManager =
-    currentUser?.role === "Admin" || currentUser?.role === "Manager";
+    currentUser?.role === EmployeeRole.Admin ||
+    currentUser?.role === EmployeeRole.Manager;
   const canCreateEmployees = isAdminOrManager; // EmployeePermission::Create
   const canOpen = (employee: EmployeeResponse) => canOpenEmployee(currentUser, employee);
   const message = useFlashMessage();

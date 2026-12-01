@@ -5,7 +5,7 @@ import { useNavigate, useParams } from "react-router-dom";
 
 import { leaveRequestQueryOptions, updateLeaveRequestStatus } from "@/api";
 import type { LeaveRequestDetailsResponse } from "@/bindings/LeaveRequestDetailsResponse";
-import type { LeaveStatus } from "@/bindings/LeaveStatus";
+import { LeaveStatus } from "@/bindings/LeaveStatus";
 import { PageHeading } from "@/components/page-heading";
 import { ErrorAlert, QueryMessage } from "@/components/query-message";
 import { Button } from "@/components/ui/button";
@@ -147,7 +147,7 @@ export function LeaveRequestProfilePage() {
                     type="button"
                     variant="destructive"
                     disabled={busy}
-                    onClick={() => statusMutation.mutate("Cancelled")}
+                    onClick={() => statusMutation.mutate(LeaveStatus.Cancelled)}
                   >
                     {busy ? "Cancelling…" : "Yes, cancel it"}
                   </Button>
@@ -174,7 +174,7 @@ export function LeaveRequestProfilePage() {
                 type="button"
                 className="ml-auto"
                 disabled={busy}
-                onClick={() => statusMutation.mutate("Pending")}
+                onClick={() => statusMutation.mutate(LeaveStatus.Pending)}
               >
                 {busy ? "Re-submitting…" : "Re-submit"}
               </Button>
@@ -182,12 +182,12 @@ export function LeaveRequestProfilePage() {
 
             {request.can_decide && (
               <div className="ml-auto flex flex-wrap gap-2">
-                {request.leave_status === "Pending" && (
+                {request.leave_status === LeaveStatus.Pending && (
                   <Button
                     type="button"
                     variant="outline"
                     disabled={busy}
-                    onClick={() => statusMutation.mutate("MoreInfoReq")}
+                    onClick={() => statusMutation.mutate(LeaveStatus.MoreInfoReq)}
                   >
                     More Info Required
                   </Button>
@@ -196,14 +196,14 @@ export function LeaveRequestProfilePage() {
                   type="button"
                   variant="destructive"
                   disabled={busy}
-                  onClick={() => statusMutation.mutate("Rejected")}
+                  onClick={() => statusMutation.mutate(LeaveStatus.Rejected)}
                 >
                   Reject
                 </Button>
                 <Button
                   type="button"
                   disabled={busy}
-                  onClick={() => statusMutation.mutate("Accepted")}
+                  onClick={() => statusMutation.mutate(LeaveStatus.Accepted)}
                 >
                   Accept
                 </Button>

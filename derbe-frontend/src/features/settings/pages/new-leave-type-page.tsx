@@ -4,6 +4,7 @@ import { useForm } from "react-hook-form";
 import { useNavigate } from "react-router-dom";
 import { z } from "zod";
 import { createLeaveType } from "@/api";
+import { OthersDaysVisibility } from "@/bindings/OthersDaysVisibility";
 import { PageHeading } from "@/components/page-heading";
 import { ErrorAlert } from "@/components/query-message";
 import { Button } from "@/components/ui/button";
@@ -40,7 +41,11 @@ const leaveTypeFormSchema = z.object({
   default_quota: z.number().min(DEFAULT_LEAVE_TYPE_QUOTA).nullable(),
   colour: z.string().regex(/^#[\da-f]{6}$/i, "Choose a valid colour."),
   can_book_in_future: z.boolean(),
-  others_days_visibility: z.enum(["Hidden", "Shown", "ShownByDefault"]),
+  others_days_visibility: z.enum([
+    OthersDaysVisibility.Hidden,
+    OthersDaysVisibility.Shown,
+    OthersDaysVisibility.ShownByDefault,
+  ]),
   default_in_leave_request: z.boolean(),
   show_in_approve_days: z.boolean(),
 });
@@ -57,7 +62,7 @@ export function NewLeaveTypePage() {
       default_quota: null,
       colour: DEFAULT_LEAVE_COLOUR,
       can_book_in_future: false,
-      others_days_visibility: "Hidden",
+      others_days_visibility: OthersDaysVisibility.Hidden,
       default_in_leave_request: false,
       show_in_approve_days: false,
     },

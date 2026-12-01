@@ -4,6 +4,8 @@ Internal development history for Derbe. Not user-facing.
 
 ## [Unreleased]
 
+- Export shared Rust enums as TypeScript string enums and use generated values throughout the frontend.
+
 - Added `SUGGESTIONS_W5.md`, the week 5 code review of `main` at `3e4551e`.
 
 - Upgraded jsonwebtoken to 12, sqlx to 0.9 and ts-rs to 12.

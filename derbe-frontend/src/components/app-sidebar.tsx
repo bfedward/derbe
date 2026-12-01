@@ -1,6 +1,7 @@
 import { CalendarDays, Cog, UsersRound } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
 import type { CurrentUser } from "@/bindings/CurrentUser";
+import { EmployeeRole } from "@/bindings/EmployeeRole";
 import { NavMain, type NavMainItem } from "@/components/nav-main";
 import { NavUser } from "@/components/nav-user";
 import {
@@ -17,7 +18,8 @@ import { ROUTES } from "@/routes";
 
 export function AppSidebar({ user }: { user: CurrentUser }) {
   const { pathname } = useLocation();
-  const canManageEmployees = user.role === "Admin" || user.role === "Manager";
+  const canManageEmployees =
+    user.role === EmployeeRole.Admin || user.role === EmployeeRole.Manager;
   const isCurrent = (url: string) => pathname === url || pathname.startsWith(`${url}/`);
   const navItems: NavMainItem[] = [
     {

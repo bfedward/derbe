@@ -4,4 +4,4 @@
  * How a leave type appears in the "others' days" view.
  * `ShownByDefault` implies shown, so the invalid "default but hidden" state cannot exist.
  */
-export type OthersDaysVisibility = "Hidden" | "Shown" | "ShownByDefault";
+export enum OthersDaysVisibility { "Hidden" = "Hidden", "Shown" = "Shown", "ShownByDefault" = "ShownByDefault" }

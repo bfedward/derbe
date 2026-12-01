@@ -10,7 +10,7 @@ use derbe_core::model::EmployeeRole;
     Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, sqlx::Type, TS, Display,
 )]
 #[sqlx(type_name = "valid_employment_types")]
-#[ts(export)]
+#[ts(export, repr(enum = name))]
 pub enum EmploymentType {
     #[default]
     Permanent,

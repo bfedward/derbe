@@ -18,7 +18,7 @@ use uuid::Uuid;
     EnumString,
 )]
 #[sqlx(type_name = "TEXT")]
-#[ts(export)]
+#[ts(export, repr(enum = name))]
 pub enum EmployeeRole {
     Admin,
     Manager,
@@ -47,7 +47,7 @@ pub struct EmployeeAccess {
     EnumString,
 )]
 #[sqlx(type_name = "valid_leave_statuses")]
-#[ts(export)]
+#[ts(export, repr(enum = name))]
 pub enum LeaveStatus {
     #[default]
     Pending,

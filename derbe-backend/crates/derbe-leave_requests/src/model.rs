@@ -12,7 +12,7 @@ use uuid::Uuid;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default, TS, EnumString)]
 #[strum(serialize_all = "camelCase")]
-#[ts(export)]
+#[ts(export, repr(enum = name))]
 pub enum HalfDayOptions {
     #[default]
     #[strum(serialize = "allDaysFull")]

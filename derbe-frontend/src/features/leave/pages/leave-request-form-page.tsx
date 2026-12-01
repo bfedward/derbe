@@ -1,5 +1,4 @@
 import { useQuery } from "@tanstack/react-query";
-
 import {
   currentUserQueryOptions,
   employeesQueryOptions,
@@ -7,6 +6,7 @@ import {
 } from "@/api";
 import type { CurrentUser } from "@/bindings/CurrentUser";
 import type { EmployeeResponse } from "@/bindings/EmployeeResponse";
+import { EmployeeRole } from "@/bindings/EmployeeRole";
 import { QueryMessage } from "@/components/query-message";
 import { type EmployeeOption, LeaveRequestForm } from "../components/leave-request-form";
 
@@ -22,12 +22,12 @@ function requestableEmployees(
 ): EmployeeOption[] {
   const others = (() => {
     switch (user.role) {
-      case "Admin":
+      case EmployeeRole.Admin:
         return employees.filter((e) => e.employee_unid !== user.unid);
-      case "Manager":
+      case EmployeeRole.Manager:
         return employees.filter((e) => e.manager_unid === user.unid);
-      case "RegularUser":
-      case "Demo":
+      case EmployeeRole.RegularUser:
+      case EmployeeRole.Demo:
         return [];
     }
   })();
@@ -44,7 +44,8 @@ function requestableEmployees(
 export function LeaveRequestFormPage() {
   const { data: currentUser } = useQuery(currentUserQueryOptions());
   const canChooseOthers =
-    currentUser?.role === "Admin" || currentUser?.role === "Manager";
+    currentUser?.role === EmployeeRole.Admin ||
+    currentUser?.role === EmployeeRole.Manager;
   // Regular users only ever request leave for themselves, so they don't need the list.
   const employeesQuery = useQuery({
     ...employeesQueryOptions(),

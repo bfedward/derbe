@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import type { EmployeeResponse } from "@/bindings/EmployeeResponse";
+import { EmployeeRole } from "@/bindings/EmployeeRole";
 
 export type OrganisationNode = {
   employee: EmployeeResponse;
@@ -14,15 +15,18 @@ export function useOrganisationChart(employees: EmployeeResponse[]) {
     }
 
     const admins = employees
-      .filter((employee) => employee.role === "Admin")
+      .filter((employee) => employee.role === EmployeeRole.Admin)
       .map((employee) => nodes.get(employee.employee_unid))
       .filter((node): node is OrganisationNode => node !== undefined);
     const managers = employees
-      .filter((employee) => employee.role === "Manager")
+      .filter((employee) => employee.role === EmployeeRole.Manager)
       .map((employee) => nodes.get(employee.employee_unid))
       .filter((node): node is OrganisationNode => node !== undefined);
     const staff = employees
-      .filter((employee) => employee.role !== "Admin" && employee.role !== "Manager")
+      .filter(
+        (employee) =>
+          employee.role !== EmployeeRole.Admin && employee.role !== EmployeeRole.Manager,
+      )
       .map((employee) => nodes.get(employee.employee_unid))
       .filter((node): node is OrganisationNode => node !== undefined);
 

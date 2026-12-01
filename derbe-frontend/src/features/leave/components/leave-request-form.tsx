@@ -7,10 +7,10 @@ import type { DateRange } from "react-day-picker";
 import { useForm, useWatch } from "react-hook-form";
 import { useNavigate } from "react-router-dom";
 import { z } from "zod";
-
 import { createLeaveRequest } from "@/api";
 import type { CurrentUser } from "@/bindings/CurrentUser";
 import type { LeaveRequestCreate } from "@/bindings/LeaveRequestCreate";
+import { LeaveStatus } from "@/bindings/LeaveStatus";
 import type { LeaveTypeResponse } from "@/bindings/LeaveTypeResponse";
 import { PageHeading } from "@/components/page-heading";
 import { ErrorAlert } from "@/components/query-message";
@@ -167,7 +167,7 @@ export function LeaveRequestForm({
       const request: LeaveRequestCreate = {
         employee_unid: values.employee_unid,
         leave_type_id: values.leave_type_id,
-        leave_status: "Pending",
+        leave_status: LeaveStatus.Pending,
         values: {
           date_from: values.date_from,
           date_to: values.date_to,

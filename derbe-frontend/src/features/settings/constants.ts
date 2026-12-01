@@ -1,4 +1,4 @@
-import type { OthersDaysVisibility } from "@/bindings/OthersDaysVisibility";
+import { OthersDaysVisibility } from "@/bindings/OthersDaysVisibility";
 
 export const EMPTY_VALUE = "N/A";
 export const DEFAULT_LEAVE_COLOUR = "#f97316";
@@ -14,7 +14,7 @@ export const OTHERS_DAYS_VISIBILITY_OPTIONS: {
   value: OthersDaysVisibility;
   label: string;
 }[] = [
-  { value: "Hidden", label: "Hidden" },
-  { value: "Shown", label: "Shown" },
-  { value: "ShownByDefault", label: "Shown by default" },
+  { value: OthersDaysVisibility.Hidden, label: "Hidden" },
+  { value: OthersDaysVisibility.Shown, label: "Shown" },
+  { value: OthersDaysVisibility.ShownByDefault, label: "Shown by default" },
 ];

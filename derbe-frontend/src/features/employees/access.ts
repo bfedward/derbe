@@ -1,5 +1,6 @@
 import type { CurrentUser } from "@/bindings/CurrentUser";
 import type { EmployeeResponse } from "@/bindings/EmployeeResponse";
+import { EmployeeRole } from "@/bindings/EmployeeRole";
 
 /**
  * Whether the user may open and edit this employee, matching the backend's scope:
@@ -10,9 +11,9 @@ export function canOpenEmployee(
   employee: EmployeeResponse,
 ) {
   switch (user?.role) {
-    case "Admin":
+    case EmployeeRole.Admin:
       return true;
-    case "Manager":
+    case EmployeeRole.Manager:
       return employee.employee_unid === user.unid || employee.manager_unid === user.unid;
     default:
       return false;
