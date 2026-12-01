@@ -18,7 +18,7 @@ use validator::Validate;
 use crate::{
     dto::{
         request::{EmployeeCreate, EmployeeUpdate},
-        response::{EmployeeDetailsResponse, EmployeeResponse},
+        response::{EmployeeDetailsResponse, EmployeeProfileResponse, EmployeeResponse},
     },
     permission::{self, EmployeePermission},
     service,
@@ -51,6 +51,15 @@ pub async fn get_employee(
     authorize_on(&user, &target, EmployeePermission::View)?;
     let employee = service::get_by_id(unid, &state).await?;
     Ok(Json(employee))
+}
+
+/// The logged-in employee's own profile. Every role may see their own, so there's no
+/// permission check: the id comes from the session, never from the request.
+pub async fn get_my_profile(
+    Extension(user): Extension<AuthenticatedUser>,
+    State(state): State<AppState>,
+) -> Result<Json<EmployeeProfileResponse>, AppError> {
+    Ok(Json(service::get_profile(user.unid, &state).await?))
 }
 
 pub async fn create_employee(

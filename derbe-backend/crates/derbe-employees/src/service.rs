@@ -6,6 +6,7 @@ use derbe_core::{
 use derbe_email::model::{EmailTemplate, EmployeeInvitePayload, PasswordResetPayload};
 use uuid::Uuid;
 
+use crate::dto::response::EmployeeProfileResponse;
 use crate::dto::{
     request::{EmployeeCreate, EmployeeUpdate},
     response::{EmployeeDetailsResponse, EmployeeResponse},
@@ -22,6 +23,10 @@ pub async fn ensure_exists(unid: Uuid, ctx: &AppState) -> Result<(), AppError> {
 
 pub async fn get_by_id(unid: Uuid, ctx: &AppState) -> Result<EmployeeResponse, AppError> {
     repository::get_by_id(unid, ctx).await
+}
+
+pub async fn get_profile(unid: Uuid, ctx: &AppState) -> Result<EmployeeProfileResponse, AppError> {
+    repository::get_profile(unid, ctx).await
 }
 
 pub async fn get_access_by_id(unid: Uuid, ctx: &AppState) -> Result<EmployeeAccess, AppError> {

@@ -4,7 +4,7 @@ use sqlx::PgConnection;
 use uuid::Uuid;
 
 use crate::dto::request::{EmployeeCreate, EmployeeUpdate};
-use crate::dto::response::{EmployeeDetailsResponse, EmployeeResponse};
+use crate::dto::response::{EmployeeDetailsResponse, EmployeeProfileResponse, EmployeeResponse};
 
 use crate::model::EmploymentType;
 use derbe_core::model::{EmployeeAccess, EmployeeRole};
@@ -46,6 +46,33 @@ pub async fn get_access_by_id(unid: Uuid, ctx: &AppState) -> Result<EmployeeAcce
             FROM employees
             WHERE unid = $1
             "#,
+        unid
+    )
+    .fetch_optional(&ctx.pool)
+    .await?
+    .ok_or_else(|| AppError::EntityUnidNotFound(unid, ENTITY.to_owned()))
+}
+
+pub async fn get_profile(unid: Uuid, ctx: &AppState) -> Result<EmployeeProfileResponse, AppError> {
+    sqlx::query_as!(
+        EmployeeProfileResponse,
+        r#"
+            SELECT e.unid AS employee_unid,
+                   e.first_name,
+                   e.last_name,
+                   e.email,
+                   e.job_title,
+                   e.role AS "role!: EmployeeRole",
+                   e.employment_type AS "employment_type!: EmploymentType",
+                   d.name AS "division!",
+                   l.name AS "location!",
+                   m.first_name || ' ' || m.last_name AS "manager?"
+            FROM employees e
+            JOIN divisions d ON d.id = e.division_id
+            JOIN locations l ON l.id = e.location_id
+            LEFT JOIN employees m ON m.unid = e.manager_unid
+            WHERE e.unid = $1
+        "#,
         unid
     )
     .fetch_optional(&ctx.pool)
@@ -239,8 +266,8 @@ pub async fn get_employee_details_table(
     ctx: &AppState,
 ) -> Result<Vec<EmployeeDetailsResponse>, AppError> {
     Ok(sqlx::query_as!(
-            EmployeeDetailsResponse,
-            r#"
+        EmployeeDetailsResponse,
+        r#"
             SELECT
                 e.unid AS "employee_unid",
                 CONCAT(e.first_name, ' ', e.last_name) AS "name!: std::string::String",
@@ -248,7 +275,7 @@ pub async fn get_employee_details_table(
                 d.name AS "division!: std::string::String",
                 e.employment_type AS "employment_type!: std::string::String",
                 l.name AS "location!: std::string::String",
-                CONCAT(m.first_name, ' ', m.last_name) AS "manager!: std::option::Option<std::string::String>",
+                m.first_name || ' ' || m.last_name AS "manager?",
                 e.email AS "email!: std::string::String"
             FROM
                 employees e
@@ -260,7 +287,7 @@ pub async fn get_employee_details_table(
                 employees m ON e.manager_unid = m.unid
             ORDER BY e.last_name, e.first_name
             "#
-        )
-        .fetch_all(&ctx.pool)
-        .await?)
+    )
+    .fetch_all(&ctx.pool)
+    .await?)
 }

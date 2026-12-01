@@ -4,6 +4,7 @@ import type { AllLeaveResponse } from "@/bindings/AllLeaveResponse";
 import type { DivisionResponse } from "@/bindings/DivisionResponse";
 import type { EmployeeCreate } from "@/bindings/EmployeeCreate";
 import type { EmployeeDetailsResponse } from "@/bindings/EmployeeDetailsResponse";
+import type { EmployeeProfileResponse } from "@/bindings/EmployeeProfileResponse";
 import type { EmployeeResponse } from "@/bindings/EmployeeResponse";
 import type { EmployeeUpdate } from "@/bindings/EmployeeUpdate";
 import type { LeaveRequestCreate } from "@/bindings/LeaveRequestCreate";
@@ -37,6 +38,7 @@ interface LoginRequest {
 
 const API_PATHS = {
   login: "/login",
+  myProfile: "/employees/me",
   setPassword: "/setPassword",
   logout: "/logout",
   me: "/me",
@@ -115,6 +117,10 @@ function putJson<T>(path: string, body: unknown, signal?: AbortSignal): Promise<
 
 export function login(input: LoginRequest) {
   return postJson<{ ok: boolean }>(API_PATHS.login, input);
+}
+
+export function getMyProfile(signal?: AbortSignal) {
+  return request<EmployeeProfileResponse>(API_PATHS.myProfile, { signal });
 }
 
 export const setPassword = (body: SetPasswordRequest) =>
@@ -220,6 +226,12 @@ export const currentUserQueryOptions = () =>
     queryKey: derbeKeys.currentUser(),
     queryFn: getCurrentUser,
     retry: false,
+  });
+
+export const myProfileQueryOptions = () =>
+  queryOptions({
+    queryKey: derbeKeys.myProfile(),
+    queryFn: ({ signal }) => getMyProfile(signal),
   });
 
 export const employeesQueryOptions = () =>

@@ -34,3 +34,20 @@ pub struct EmployeeDetailsResponse {
     pub manager: Option<String>,
     pub email: String,
 }
+
+/// The logged-in employee's own profile, with names instead of ids.
+#[derive(Serialize, TS)]
+#[ts(export)]
+pub struct EmployeeProfileResponse {
+    #[ts(type = "string")]
+    pub employee_unid: Uuid,
+    pub first_name: String,
+    pub last_name: String,
+    pub email: String,
+    pub job_title: String,
+    pub role: EmployeeRole,
+    pub employment_type: EmploymentType,
+    pub division: String,
+    pub location: String,
+    pub manager: Option<String>,
+}

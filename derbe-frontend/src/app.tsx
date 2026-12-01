@@ -46,6 +46,7 @@ import { NewDivisionPage } from "@/features/settings/pages/new-division-page";
 import { NewLeaveTypePage } from "@/features/settings/pages/new-leave-type-page";
 import { NewLocationPage } from "@/features/settings/pages/new-location-page";
 import { SetPasswordPage } from "./features/auth/pages/set-password-page";
+import { MyProfilePage } from "./features/employees/pages/my-profile-page";
 import { ROUTES } from "./routes";
 
 const PAGE_TITLES: Record<string, string> = {
@@ -161,6 +162,7 @@ function App() {
             <Route path={ROUTES.newLeaveRequest} element={<LeaveRequestFormPage />} />
             <Route path="/leave-request/:id" element={<LeaveRequestProfilePage />} />
             <Route path={ROUTES.organisation} element={<OrganisationPage />} />
+            <Route path={ROUTES.myProfile} element={<MyProfilePage />} />
             <Route path={ROUTES.newEmployee} element={<EmployeeFormPage />} />
             <Route path="/employee/:employee_unid" element={<EmployeeProfilePage />} />
             <Route path={ROUTES.leaveTypes} element={<LeaveTypesPage />} />

@@ -3,6 +3,7 @@ export const derbeKeys = {
   currentUser: () => [...derbeKeys.all, "current-user"] as const,
   employees: () => [...derbeKeys.all, "employees"] as const,
   employee: (employee_unid: string) => [...derbeKeys.employees(), employee_unid] as const,
+  myProfile: () => [...derbeKeys.employees(), "me"] as const,
   employeeDetails: () => [...derbeKeys.all, "employee-details"] as const,
   divisions: () => [...derbeKeys.all, "divisions"] as const,
   locations: () => [...derbeKeys.all, "locations"] as const,

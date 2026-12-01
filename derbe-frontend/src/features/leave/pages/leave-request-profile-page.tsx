@@ -6,6 +6,7 @@ import { useNavigate, useParams } from "react-router-dom";
 import { leaveRequestQueryOptions, updateLeaveRequestStatus } from "@/api";
 import type { LeaveRequestDetailsResponse } from "@/bindings/LeaveRequestDetailsResponse";
 import type { LeaveStatus } from "@/bindings/LeaveStatus";
+import { Detail } from "@/components/detail";
 import { PageHeading } from "@/components/page-heading";
 import { ErrorAlert, QueryMessage } from "@/components/query-message";
 import { Button } from "@/components/ui/button";
@@ -38,15 +39,6 @@ function halfDayLabel(request: LeaveRequestDetailsResponse) {
     options.find((option) => option.value === selection)?.label ??
     HALF_DAY_OPTIONS.find((option) => option.value === selection)?.label ??
     selection
-  );
-}
-
-function Detail({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div className="grid gap-1">
-      <dt className="text-sm text-muted-foreground">{label}</dt>
-      <dd className="text-sm">{children}</dd>
-    </div>
   );
 }
 

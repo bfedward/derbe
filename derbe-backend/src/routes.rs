@@ -21,6 +21,7 @@ pub fn router() -> Router<AppState> {
             "/employees",
             get(employee_handlers::list_employees).post(employee_handlers::create_employee),
         )
+        .route("/employees/me", get(employee_handlers::get_my_profile))
         .route(
             "/employees/{id}",
             get(employee_handlers::get_employee).put(employee_handlers::update_employee),

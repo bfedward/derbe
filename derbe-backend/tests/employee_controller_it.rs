@@ -7,6 +7,8 @@ use test_helpers::{
 };
 use uuid::Uuid;
 
+use crate::test_helpers::{login_as, spawn_app};
+
 mod test_helpers;
 struct Places {
     division: Value,
@@ -549,6 +551,29 @@ async fn a_manager_cannot_create_someone_who_reports_elsewhere() {
 
     assert_eq!(for_otto.status(), StatusCode::FORBIDDEN);
     assert_eq!(for_nobody.status(), StatusCode::FORBIDDEN);
+
+    cleanup_test_app(app).await;
+}
+
+#[tokio::test]
+async fn details_table_shows_no_manager_as_null() {
+    let app = spawn_app().await;
+    let (admin, client) = login_as(&app, Admin).await;
+
+    let response = client
+        .get(format!("{}/employees/detailsTable", app.address))
+        .send()
+        .await
+        .unwrap();
+    let rows = get_response_body_as_json(response).await;
+
+    let row = rows
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|row| row["employee_unid"] == admin.unid.to_string())
+        .expect("the admin is in the table");
+    assert!(row["manager"].is_null(), "manager was {}", row["manager"]);
 
     cleanup_test_app(app).await;
 }

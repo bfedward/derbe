@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { ChevronsUpDown, LogOut } from "lucide-react";
+import { ChevronsUpDown, LogOut, UserRound } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { logout } from "@/api";
 import type { CurrentUser } from "@/bindings/CurrentUser";
@@ -19,6 +19,7 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar";
 import { ROLE_LABELS } from "@/features/employees/constants";
+import { ROUTES } from "@/routes";
 
 export function NavUser({ user }: { user: CurrentUser }) {
   const { isMobile } = useSidebar();
@@ -28,7 +29,7 @@ export function NavUser({ user }: { user: CurrentUser }) {
     mutationFn: logout,
     onSuccess: () => {
       queryClient.clear();
-      navigate("/login", { replace: true });
+      navigate(ROUTES.login, { replace: true });
     },
   });
   const fullName = `${user.first_name} ${user.last_name}`;
@@ -64,6 +65,13 @@ export function NavUser({ user }: { user: CurrentUser }) {
               <div className="text-xs text-muted-foreground">{user.email}</div>
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
+            <DropdownMenuItem
+              onSelect={() => navigate(ROUTES.myProfile)}
+              className="cursor-pointer"
+            >
+              <UserRound />
+              My Profile
+            </DropdownMenuItem>
             <DropdownMenuItem
               disabled={logoutMutation.isPending}
               onSelect={() => logoutMutation.mutate()}
