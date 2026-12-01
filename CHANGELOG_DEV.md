@@ -33,6 +33,8 @@ Internal development history for Derbe. Not user-facing.
 - Fixed responsive content overflow so wide calendars and tables scroll within the main panel instead of covering the sidebar; mobile navigation closes after choosing a page.
 - Restricted location, division and leave type creation controls and pages to admins, matching existing API permissions.
 
+- Fixed responsive content overflow so wide calendars and tables scroll within the main panel instead of covering the sidebar.
+
 - Added `SUGGESTIONS_W5.md`, the week 5 code review of `main` at `3e4551e`.
 
 - Upgraded jsonwebtoken to 12, sqlx to 0.9 and ts-rs to 12.
