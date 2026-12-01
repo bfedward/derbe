@@ -31,6 +31,7 @@ Internal development history for Derbe. Not user-facing.
   - **Unit tests in `dto/request.rs` for `working_days`:** weekdays only, half days, a weekend, both halves of one day, and dates in the wrong order.
   - `leave_request` and `accepted_leave` moved from `all_leave_it.rs` to `test_helpers.rs`, so both files can use them. The helpers and tests no longer send `total_duration`.
 - Fixed responsive content overflow so wide calendars and tables scroll within the main panel instead of covering the sidebar; mobile navigation closes after choosing a page.
+- Restricted location, division and leave type creation controls and pages to admins, matching existing API permissions.
 
 - Added `SUGGESTIONS_W5.md`, the week 5 code review of `main` at `3e4551e`.
 
