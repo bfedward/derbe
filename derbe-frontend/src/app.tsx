@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import {
   BrowserRouter,
   Link,
+  Navigate,
   Outlet,
   Route,
   Routes,
@@ -117,6 +118,15 @@ function Layout() {
   );
 }
 
+function AdminSettingsRoute() {
+  const { data: currentUser } = useQuery(currentUserQueryOptions());
+  return currentUser?.role === "Admin" ? (
+    <Outlet />
+  ) : (
+    <Navigate to={ROUTES.home} replace />
+  );
+}
+
 function NotFoundPage() {
   return (
     <Card>
@@ -154,11 +164,13 @@ function App() {
             <Route path={ROUTES.newEmployee} element={<EmployeeFormPage />} />
             <Route path="/employee/:employee_unid" element={<EmployeeProfilePage />} />
             <Route path={ROUTES.leaveTypes} element={<LeaveTypesPage />} />
-            <Route path={ROUTES.newLeaveType} element={<NewLeaveTypePage />} />
             <Route path={ROUTES.locations} element={<LocationsPage />} />
-            <Route path={ROUTES.newLocation} element={<NewLocationPage />} />
             <Route path={ROUTES.divisions} element={<DivisionsPage />} />
-            <Route path={ROUTES.newDivision} element={<NewDivisionPage />} />
+            <Route element={<AdminSettingsRoute />}>
+              <Route path={ROUTES.newLeaveType} element={<NewLeaveTypePage />} />
+              <Route path={ROUTES.newLocation} element={<NewLocationPage />} />
+              <Route path={ROUTES.newDivision} element={<NewDivisionPage />} />
+            </Route>
           </Route>
         </Route>
         <Route path="*" element={<NotFoundPage />} />

@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
 import { Link } from "react-router-dom";
-import { divisionsQueryOptions } from "@/api";
+import { currentUserQueryOptions, divisionsQueryOptions } from "@/api";
 import { PageHeading } from "@/components/page-heading";
 import { QueryMessage } from "@/components/query-message";
 import { Button } from "@/components/ui/button";
@@ -18,17 +18,20 @@ import { ROUTES } from "@/routes";
 
 export function DivisionsPage() {
   const query = useQuery(divisionsQueryOptions());
+  const { data: currentUser } = useQuery(currentUserQueryOptions());
   return (
     <>
       <PageHeading
         title="Division"
         action={
-          <Button asChild>
-            <Link to={ROUTES.newDivision}>
-              <Plus />
-              Create Division
-            </Link>
-          </Button>
+          currentUser?.role === "Admin" && (
+            <Button asChild>
+              <Link to={ROUTES.newDivision}>
+                <Plus />
+                Create Division
+              </Link>
+            </Button>
+          )
         }
       />
       {query.isPending || query.isError ? (

@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
 import { Link } from "react-router-dom";
-import { leaveTypesQueryOptions } from "@/api";
+import { currentUserQueryOptions, leaveTypesQueryOptions } from "@/api";
 import { PageHeading } from "@/components/page-heading";
 import { QueryMessage } from "@/components/query-message";
 import { Button } from "@/components/ui/button";
@@ -20,17 +20,20 @@ import { ROUTES } from "@/routes";
 
 export function LeaveTypesPage() {
   const query = useQuery(leaveTypesQueryOptions());
+  const { data: currentUser } = useQuery(currentUserQueryOptions());
   return (
     <>
       <PageHeading
         title="Leave Types"
         action={
-          <Button asChild>
-            <Link to={ROUTES.newLeaveType}>
-              <Plus />
-              Create Leave Type
-            </Link>
-          </Button>
+          currentUser?.role === "Admin" && (
+            <Button asChild>
+              <Link to={ROUTES.newLeaveType}>
+                <Plus />
+                Create Leave Type
+              </Link>
+            </Button>
+          )
         }
       />
       {query.isPending || query.isError ? (
