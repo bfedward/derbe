@@ -63,7 +63,7 @@ export function AllLeavePage() {
                   gridTemplateColumns: `12rem repeat(${dayCount}, minmax(2rem, 1fr))`,
                 }}
               >
-                <div className="sticky left-0 z-10 bg-muted/60 px-3 py-2 text-sm font-medium">
+                <div className="sticky left-0 z-10 bg-card px-3 py-2 text-sm font-medium">
                   Employee
                 </div>
                 {Array.from({ length: dayCount }, (_, index) => index + 1).map((day) => (

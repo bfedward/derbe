@@ -12,10 +12,12 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarRail,
+  useSidebar,
 } from "@/components/ui/sidebar";
 import { ROUTES } from "@/routes";
 
 export function AppSidebar({ user }: { user: CurrentUser }) {
+  const { setOpenMobile } = useSidebar();
   const { pathname } = useLocation();
   const canManageEmployees = user.role === "Admin" || user.role === "Manager";
   const isCurrent = (url: string) => pathname === url || pathname.startsWith(`${url}/`);
@@ -110,7 +112,11 @@ export function AppSidebar({ user }: { user: CurrentUser }) {
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton asChild size="lg" tooltip="Derbe">
-              <Link to={ROUTES.home} aria-label="Derbe home">
+              <Link
+                to={ROUTES.home}
+                aria-label="Derbe home"
+                onClick={() => setOpenMobile(false)}
+              >
                 <div className="flex size-8 items-center justify-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground">
                   <span className="text-sm font-bold">d</span>
                 </div>
