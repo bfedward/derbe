@@ -4,6 +4,8 @@ Internal development history for Derbe. Not user-facing.
 
 ## [Unreleased]
 
+- Refresh SQLx query nullability metadata against the current migrations.
+
 - Export shared Rust enums as TypeScript string enums and use generated values throughout the frontend.
 
 - Added `SUGGESTIONS_W5.md`, the week 5 code review of `main` at `3e4551e`.
