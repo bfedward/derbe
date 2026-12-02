@@ -11,8 +11,9 @@ host nginx :443 (certbot TLS)
    |-- /      -> 127.0.0.1:8080  frontend container (static SPA, nginx-unprivileged)
    '-- /api/  -> 127.0.0.1:8001  backend container (axum, /api prefix stripped)
                                     |
-                                    v
-                                 db container (postgres 18, named volume)
+                                    |
+                                    |--> db container (postgres 18, named volume)
+                                    '--> Hetzner Object Storage, bucket derbe-media-prod (nbg1, private)
 ```
 
 The SPA and the API share one origin, so the session cookie (`Secure`, `SameSite=Lax`) needs no CORS tricks.
@@ -56,13 +57,45 @@ Settings > Environments > create `production` (optionally add yourself as requir
 | secret   | `POSTGRES_PASSWORD`     | long random string (`openssl rand -hex 32`)       |
 | secret   | `JWT_SECRET`            | long random string (`openssl rand -hex 48`)       |
 | secret   | `RESEND_API_KEY`        | content of `derbe-production`                     |
+| secret   | `S3_ACCESS_KEY`         | Object Storage access key (see step 5)                |
+| secret   | `S3_SECRET_KEY`         | Object Storage secret key (see step 5)    
 | variable | `SERVER_IP`             | server IPv4                                       |
 | variable | `PROD_DOCKER_REPOSITORY`| Docker Hub repository name, e.g. `derbe`          |
 | variable | `DERBE_DOMAIN`          | e.g. `derbe.example.com`                          |
 | variable | `LETSENCRYPT_EMAIL`     | email for certificate expiry notices              |
 | variable | `SERVER_USER`           | optional, defaults to `deploy`                    |
+| variable | `S3_ENDPOINT`           | `https://nbg1.your-objectstorage.com`             |
+| variable | `S3_REGION`             | `nbg1`                                            |
+| variable | `S3_BUCKET`             | `derbe-media-prod`                                |
 
 The Docker Hub repository can be private. Both images live in it, tagged `backend-<sha>` and `frontend-<sha>`.
+
+### 5. Object storage (profile pictures and leave request attachments)
+
+Files are kept in Hetzner Object Storage. Postgres only holds a record of each file and its key in the bucket.
+
+In the Hetzner Console, in the same project and location as the server:
+
+- **Object Storage > Create Bucket:** name `derbe-media-prod`, location Nuremberg (`nbg1`), visibility **Private**, Object Lock off, versioning off. Files must be deletable: attachments are removed from requests, and personal data must be erasable.
+- **Security > S3 Credentials > Generate credentials:** description `derbe-backend-prod`. The secret key is shown once, so copy both keys into the GitHub secrets straight away.
+
+S3 keys work for every bucket in their project. Don't add test or development buckets to this project. Local development uses its own storage server instead.
+
+The bucket is not included in the database backups (see Backups).
+
+To check the bucket and keys from a laptop (AWS CLI, profile set up with `aws configure --profile derbe-prod` and region `nbg1`):
+
+```bash
+ENDPOINT=https://nbg1.your-objectstorage.com
+BUCKET=derbe-media-prod
+echo hello > hello.txt
+aws s3 cp hello.txt "s3://$BUCKET/test/hello.txt" --profile derbe-prod --endpoint-url "$ENDPOINT"
+curl -i "https://$BUCKET.nbg1.your-objectstorage.com/test/hello.txt"   # 403: the bucket is private
+curl -i "$(aws s3 presign "s3://$BUCKET/test/hello.txt" --expires-in 300 --profile derbe-prod --endpoint-url "$ENDPOINT")"   # 200
+aws s3 rm "s3://$BUCKET/test/hello.txt" --profile derbe-prod --endpoint-url "$ENDPOINT"
+```
+
+**Replacing the keys** (if they leak, or for routine rotation): generate a new pair, update `S3_ACCESS_KEY` and `S3_SECRET_KEY` in GitHub, deploy, check uploads work, then delete the old pair in the Console. Deleting the old pair first would break uploads until the deploy finishes.
 
 ## Deploy
 
@@ -110,6 +143,8 @@ Migrations are not reverted. Write migrations so the previous version still work
 ```bash
 gunzip -c backups/derbe-YYYYMMDD-HHMMSS.sql.gz | docker compose -f docker-compose.prod.yml --env-file .env exec -T db psql -U derbe derbe
 ```
+
+The nightly backup covers the database only, not the files in Object Storage. A restored database can refer to files that have since been deleted from the bucket.
 
 ## Useful commands (on the server)
 
