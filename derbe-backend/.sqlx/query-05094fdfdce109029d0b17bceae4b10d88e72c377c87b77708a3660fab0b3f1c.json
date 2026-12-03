@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT profile_picture_id FROM employees WHERE unid = $1 FOR UPDATE",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "profile_picture_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "employees",
+            "name": "profile_picture_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "05094fdfdce109029d0b17bceae4b10d88e72c377c87b77708a3660fab0b3f1c"
+}

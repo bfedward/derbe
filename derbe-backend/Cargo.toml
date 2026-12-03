@@ -6,7 +6,7 @@ default-run = "derbe-backend"
 
 [workspace]
 members = ["crates/*"]
-resolver = "2"
+resolver = "3"
 
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
 
@@ -28,24 +28,30 @@ derbe-employees.workspace = true
 derbe_leave_requests.workspace = true
 derbe_leave_types.workspace = true
 derbe-locations.workspace = true
+derbe-media.workspace = true
+object_store.workspace = true
 
 [dev-dependencies]
+image.workspace = true
 reqwest.workspace = true
 serde_json.workspace = true
 uuid.workspace = true
 
 
 [workspace.dependencies]
-axum = "0.8"
+axum = { version = "0.8", features = ["multipart"] }
 axum-extra = { version = "0.12", features = ["cookie"] }
 chrono = { version = "0.4", features = ["serde"] }
 dotenvy = "0.15.7"
 envy = "0.4"
 hex = "0.4"
+http = "1.6"
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }
 jsonwebtoken = { version = "12", features = ["rust_crypto"] }
+object_store = { version = "0.14", features = ["aws"] }
 pwhash = "1"
 rand = "0.10"
-reqwest = { version = "0.13", features = ["json"] }
+reqwest = { version = "0.13", features = ["json", "multipart"] }
 secrecy = { version = "0.10", features = ["serde"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
@@ -61,6 +67,7 @@ tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 ts-rs = { version = "12", features = ["chrono-impl", "serde-compat", "uuid-impl"] }
 uuid = { version = "1.29", features = ["serde", "v4"] }
+url = "2.5"
 validator = { version = "0.21", features = ["derive"] }
 
 derbe-core = { path = "crates/derbe-core" }
@@ -71,3 +78,4 @@ derbe-employees = { path = "crates/derbe-employees" }
 derbe_leave_requests = { package = "derbe-leave_requests", path = "crates/derbe-leave_requests" }
 derbe_leave_types = { package = "derbe-leave_types", path = "crates/derbe-leave_types" }
 derbe-locations = { path = "crates/derbe-locations" }
+derbe-media = { path = "crates/derbe-media" }

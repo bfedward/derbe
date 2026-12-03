@@ -26,7 +26,8 @@ pub async fn get_by_id(unid: Uuid, ctx: &AppState) -> Result<EmployeeResponse, A
                     location_id, 
                     manager_unid, 
                     email,
-                    role AS "role!: EmployeeRole"
+                    role AS "role!: EmployeeRole",
+                    profile_picture_id
             FROM employees
             WHERE unid = $1
             "#,
@@ -66,7 +67,8 @@ pub async fn get_profile(unid: Uuid, ctx: &AppState) -> Result<EmployeeProfileRe
                    e.employment_type AS "employment_type!: EmploymentType",
                    d.name AS "division!",
                    l.name AS "location!",
-                   m.first_name || ' ' || m.last_name AS "manager?"
+                   m.first_name || ' ' || m.last_name AS "manager?",
+                   e.profile_picture_id                   
             FROM employees e
             JOIN divisions d ON d.id = e.division_id
             JOIN locations l ON l.id = e.location_id
@@ -93,7 +95,8 @@ pub async fn list(ctx: &AppState) -> Result<Vec<EmployeeResponse>, AppError> {
                     location_id, 
                     manager_unid, 
                     email,
-                    role AS "role!: EmployeeRole"
+                    role AS "role!: EmployeeRole",
+                    profile_picture_id
             FROM employees
             ORDER BY last_name
             "#
@@ -114,7 +117,8 @@ pub async fn create(
             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
             RETURNING unid AS employee_unid, first_name, last_name, job_title, division_id,
                       employment_type AS "employment_type!: EmploymentType",
-                      location_id, manager_unid, email, role AS "role!: EmployeeRole"
+                      location_id, manager_unid, email, role AS "role!: EmployeeRole",
+                      profile_picture_id
         "#,
         dto.first_name,
         dto.last_name,
@@ -192,7 +196,8 @@ pub async fn update(
                 location_id, 
                 manager_unid, 
                 email,
-                role AS "role!: EmployeeRole"
+                role AS "role!: EmployeeRole",
+                profile_picture_id
             "#,
         dto.first_name,
         dto.last_name,
@@ -290,4 +295,29 @@ pub async fn get_employee_details_table(
     )
     .fetch_all(&ctx.pool)
     .await?)
+}
+
+/// Points the employee at a new picture (or none), returning the one it replaces.
+pub async fn set_profile_picture(
+    conn: &mut PgConnection,
+    unid: Uuid,
+    picture: Option<Uuid>,
+) -> Result<Option<Uuid>, AppError> {
+    // Lock the row, so two uploads at once can't both think they replaced the same picture.
+    let old = sqlx::query_scalar!(
+        "SELECT profile_picture_id FROM employees WHERE unid = $1 FOR UPDATE",
+        unid
+    )
+    .fetch_optional(&mut *conn)
+    .await?
+    .ok_or_else(|| AppError::EntityUnidNotFound(unid, ENTITY.to_owned()))?;
+
+    sqlx::query!(
+        "UPDATE employees SET profile_picture_id = $2 WHERE unid = $1",
+        unid,
+        picture
+    )
+    .execute(&mut *conn)
+    .await?;
+    Ok(old)
 }

@@ -4,11 +4,11 @@ import {
   type OrganisationNode,
   useOrganisationChart,
 } from "@/components/my-components/use-organisation-chart";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { ROLE_LABELS } from "@/features/employees/constants";
 import { ROUTES } from "@/routes";
+import { EmployeeAvatar } from "../employee-avatar";
 
 type CanOpen = (employee: EmployeeResponse) => boolean;
 
@@ -27,13 +27,15 @@ function PersonCard({
   reportCount: number;
 }) {
   const name = `${employee.first_name} ${employee.last_name}`;
-  const initials = `${employee.first_name[0] ?? ""}${employee.last_name[0] ?? ""}`;
   return (
     <Card className="w-64 border-t-2 border-t-primary/60 shadow-sm">
       <CardContent className="flex-row items-center gap-3">
-        <Avatar className="size-10">
-          <AvatarFallback>{initials}</AvatarFallback>
-        </Avatar>
+        <EmployeeAvatar
+          firstName={employee.first_name}
+          lastName={employee.last_name}
+          pictureId={employee.profile_picture_id}
+          className="size-10"
+        />
         <div className="min-w-0 flex-1">
           <div className="truncate text-sm font-semibold">
             {canOpen(employee) ? (

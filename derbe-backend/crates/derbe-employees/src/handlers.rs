@@ -2,7 +2,7 @@ use std::str::FromStr;
 
 use axum::{
     Extension, Json,
-    extract::{Path, State},
+    extract::{Multipart, Path, State},
     http::StatusCode,
 };
 use derbe_core::{
@@ -12,6 +12,7 @@ use derbe_core::{
     session::AuthenticatedUser,
     state::AppState,
 };
+use derbe_media::{profile_picture, upload};
 use uuid::Uuid;
 use validator::Validate;
 
@@ -107,5 +108,31 @@ pub async fn reset_password(
     authorize_on(&user, &target, EmployeePermission::ResetPassword)?;
     service::send_password_reset(employee_unid, user.unid, &state).await?;
     tracing::info!(by = %user.unid, employee = %employee_unid, "password reset link queued");
+    Ok(StatusCode::NO_CONTENT)
+}
+
+pub async fn set_profile_picture(
+    Extension(user): Extension<AuthenticatedUser>,
+    State(state): State<AppState>,
+    Path(unid): Path<String>,
+    mut multipart: Multipart,
+) -> Result<StatusCode, AppError> {
+    let employee_unid = Uuid::from_str(&unid).map_err(|_| AppError::InvalidUuid(unid))?;
+    let target = service::get_access_by_id(employee_unid, &state).await?;
+    authorize_on(&user, &target, EmployeePermission::SetProfilePicture)?;
+    let file = upload::read_file(&mut multipart, profile_picture::TOO_LARGE).await?;
+    service::set_profile_picture(employee_unid, user.unid, file, &state).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+pub async fn remove_profile_picture(
+    Extension(user): Extension<AuthenticatedUser>,
+    State(state): State<AppState>,
+    Path(unid): Path<String>,
+) -> Result<StatusCode, AppError> {
+    let employee_unid = Uuid::from_str(&unid).map_err(|_| AppError::InvalidUuid(unid))?;
+    let target = service::get_access_by_id(employee_unid, &state).await?;
+    authorize_on(&user, &target, EmployeePermission::SetProfilePicture)?;
+    service::remove_profile_picture(employee_unid, &state).await?;
     Ok(StatusCode::NO_CONTENT)
 }

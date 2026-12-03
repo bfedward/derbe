@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n            SELECT unid AS employee_unid, \n                    first_name, \n                    last_name, \n                    job_title, \n                    division_id, \n                    employment_type AS \"employment_type!: EmploymentType\", \n                    location_id, \n                    manager_unid, \n                    email,\n                    role AS \"role!: EmployeeRole\"\n            FROM employees\n            WHERE unid = $1\n            ",
+  "query": "\n            UPDATE employees\n            SET first_name = $1,\n                last_name = $2,\n                job_title = $3,\n                division_id = $4,\n                employment_type = $5,\n                location_id = $6,\n                manager_unid = $7,\n                email = $8\n            WHERE unid = $9\n            RETURNING unid AS employee_unid, \n                first_name, \n                last_name, \n                job_title, \n                division_id, \n                employment_type AS \"employment_type!: EmploymentType\", \n                location_id, \n                manager_unid, \n                email,\n                role AS \"role!: EmployeeRole\",\n                profile_picture_id\n            ",
   "describe": {
     "columns": [
       {
@@ -122,10 +122,39 @@
             "name": "role"
           }
         }
+      },
+      {
+        "ordinal": 10,
+        "name": "profile_picture_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "employees",
+            "name": "profile_picture_id"
+          }
+        }
       }
     ],
     "parameters": {
       "Left": [
+        "Varchar",
+        "Varchar",
+        "Varchar",
+        "Int4",
+        {
+          "Custom": {
+            "name": "valid_employment_types",
+            "kind": {
+              "Enum": [
+                "Permanent",
+                "Contract"
+              ]
+            }
+          }
+        },
+        "Int4",
+        "Uuid",
+        "Text",
         "Uuid"
       ]
     },
@@ -139,8 +168,9 @@
       false,
       true,
       false,
-      false
+      false,
+      true
     ]
   },
-  "hash": "ee3245d5f1802e5596a366aeb4bca3634d429f9c156f3415b32f1a5c500996fb"
+  "hash": "bbf051d9616de7c60733f08a3df7c0daaee593b934ddfe75db553e92ab097019"
 }

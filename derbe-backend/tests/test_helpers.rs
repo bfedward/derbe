@@ -4,7 +4,9 @@
 use std::{net::SocketAddr, str::FromStr, sync::Arc};
 
 use derbe_backend::http::app_router;
-use derbe_core::{configuration::get_configuration, model::EmployeeRole, state::AppState};
+use derbe_core::{
+    configuration::get_configuration, model::EmployeeRole, state::AppState, storage::MediaStore,
+};
 use reqwest::{
     Client, Response, StatusCode,
     header::{COOKIE, HeaderMap, HeaderValue, SET_COOKIE},
@@ -44,6 +46,7 @@ pub async fn spawn_app() -> TestApp {
         pool: db,
         jwt_secret: Arc::new(SecretBox::new(Box::new("test-secret".to_string()))),
         app_env: configuration.app_env,
+        media: MediaStore::in_memory(),
     };
     let app = app_router(ctx.clone(), &configuration.cors_origins);
 

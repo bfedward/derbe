@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n            SELECT e.unid AS employee_unid,\n                   e.first_name,\n                   e.last_name,\n                   e.email,\n                   e.job_title,\n                   e.role AS \"role!: EmployeeRole\",\n                   e.employment_type AS \"employment_type!: EmploymentType\",\n                   d.name AS \"division!\",\n                   l.name AS \"location!\",\n                   m.first_name || ' ' || m.last_name AS \"manager?\"\n            FROM employees e\n            JOIN divisions d ON d.id = e.division_id\n            JOIN locations l ON l.id = e.location_id\n            LEFT JOIN employees m ON m.unid = e.manager_unid\n            WHERE e.unid = $1\n        ",
+  "query": "\n            SELECT unid AS employee_unid, \n                    first_name, \n                    last_name, \n                    job_title, \n                    division_id, \n                    employment_type AS \"employment_type!: EmploymentType\", \n                    location_id, \n                    manager_unid, \n                    email,\n                    role AS \"role!: EmployeeRole\",\n                    profile_picture_id\n            FROM employees\n            ORDER BY last_name\n            ",
   "describe": {
     "columns": [
       {
@@ -38,17 +38,6 @@
       },
       {
         "ordinal": 3,
-        "name": "email",
-        "type_info": "Text",
-        "origin": {
-          "Table": {
-            "table": "employees",
-            "name": "email"
-          }
-        }
-      },
-      {
-        "ordinal": 4,
         "name": "job_title",
         "type_info": "Varchar",
         "origin": {
@@ -59,18 +48,18 @@
         }
       },
       {
-        "ordinal": 5,
-        "name": "role!: EmployeeRole",
-        "type_info": "Text",
+        "ordinal": 4,
+        "name": "division_id",
+        "type_info": "Int4",
         "origin": {
           "Table": {
             "table": "employees",
-            "name": "role"
+            "name": "division_id"
           }
         }
       },
       {
-        "ordinal": 6,
+        "ordinal": 5,
         "name": "employment_type!: EmploymentType",
         "type_info": {
           "Custom": {
@@ -91,38 +80,63 @@
         }
       },
       {
-        "ordinal": 7,
-        "name": "division!",
-        "type_info": "Varchar",
+        "ordinal": 6,
+        "name": "location_id",
+        "type_info": "Int4",
         "origin": {
           "Table": {
-            "table": "divisions",
-            "name": "name"
+            "table": "employees",
+            "name": "location_id"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "manager_unid",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "employees",
+            "name": "manager_unid"
           }
         }
       },
       {
         "ordinal": 8,
-        "name": "location!",
-        "type_info": "Varchar",
+        "name": "email",
+        "type_info": "Text",
         "origin": {
           "Table": {
-            "table": "locations",
-            "name": "name"
+            "table": "employees",
+            "name": "email"
           }
         }
       },
       {
         "ordinal": 9,
-        "name": "manager?",
+        "name": "role!: EmployeeRole",
         "type_info": "Text",
-        "origin": "Expression"
+        "origin": {
+          "Table": {
+            "table": "employees",
+            "name": "role"
+          }
+        }
+      },
+      {
+        "ordinal": 10,
+        "name": "profile_picture_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "employees",
+            "name": "profile_picture_id"
+          }
+        }
       }
     ],
     "parameters": {
-      "Left": [
-        "Uuid"
-      ]
+      "Left": []
     },
     "nullable": [
       false,
@@ -132,10 +146,11 @@
       false,
       false,
       false,
+      true,
       false,
       false,
-      null
+      true
     ]
   },
-  "hash": "6ed343075ea52839f4b7cf2e0d97666f2cd5a86361c4cf7dc2033ad46e62ca72"
+  "hash": "d5cbdfe53ef54c9f8a30966060a5e402c73e0734880673d60a5b7eb9aba0e633"
 }

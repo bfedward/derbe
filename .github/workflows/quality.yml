@@ -58,6 +58,11 @@ jobs:
           JWT_SECRET: ci-test-secret
           APP_ENV: Development
           CORS_ORIGINS: http://localhost:4200
+          S3_ENDPOINT: http://localhost:9000
+          S3_REGION: us-east-1
+          S3_BUCKET: derbe-media-test
+          S3_ACCESS_KEY: unused-in-tests
+          S3_SECRET_KEY: unused-in-tests
         run: cargo test --workspace --locked
 
   frontend:

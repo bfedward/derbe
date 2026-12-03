@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n            INSERT INTO employees (first_name, last_name, job_title, division_id,\n                                   employment_type, location_id, manager_unid, email, role)\n            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)\n            RETURNING unid AS employee_unid, first_name, last_name, job_title, division_id,\n                      employment_type AS \"employment_type!: EmploymentType\",\n                      location_id, manager_unid, email, role AS \"role!: EmployeeRole\"\n        ",
+  "query": "\n            SELECT e.unid AS employee_unid,\n                   e.first_name,\n                   e.last_name,\n                   e.email,\n                   e.job_title,\n                   e.role AS \"role!: EmployeeRole\",\n                   e.employment_type AS \"employment_type!: EmploymentType\",\n                   d.name AS \"division!\",\n                   l.name AS \"location!\",\n                   m.first_name || ' ' || m.last_name AS \"manager?\",\n                   e.profile_picture_id                   \n            FROM employees e\n            JOIN divisions d ON d.id = e.division_id\n            JOIN locations l ON l.id = e.location_id\n            LEFT JOIN employees m ON m.unid = e.manager_unid\n            WHERE e.unid = $1\n        ",
   "describe": {
     "columns": [
       {
@@ -38,6 +38,17 @@
       },
       {
         "ordinal": 3,
+        "name": "email",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "employees",
+            "name": "email"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
         "name": "job_title",
         "type_info": "Varchar",
         "origin": {
@@ -48,18 +59,18 @@
         }
       },
       {
-        "ordinal": 4,
-        "name": "division_id",
-        "type_info": "Int4",
+        "ordinal": 5,
+        "name": "role!: EmployeeRole",
+        "type_info": "Text",
         "origin": {
           "Table": {
             "table": "employees",
-            "name": "division_id"
+            "name": "role"
           }
         }
       },
       {
-        "ordinal": 5,
+        "ordinal": 6,
         "name": "employment_type!: EmploymentType",
         "type_info": {
           "Custom": {
@@ -80,71 +91,48 @@
         }
       },
       {
-        "ordinal": 6,
-        "name": "location_id",
-        "type_info": "Int4",
-        "origin": {
-          "Table": {
-            "table": "employees",
-            "name": "location_id"
-          }
-        }
-      },
-      {
         "ordinal": 7,
-        "name": "manager_unid",
-        "type_info": "Uuid",
+        "name": "division!",
+        "type_info": "Varchar",
         "origin": {
           "Table": {
-            "table": "employees",
-            "name": "manager_unid"
+            "table": "divisions",
+            "name": "name"
           }
         }
       },
       {
         "ordinal": 8,
-        "name": "email",
-        "type_info": "Text",
+        "name": "location!",
+        "type_info": "Varchar",
         "origin": {
           "Table": {
-            "table": "employees",
-            "name": "email"
+            "table": "locations",
+            "name": "name"
           }
         }
       },
       {
         "ordinal": 9,
-        "name": "role!: EmployeeRole",
+        "name": "manager?",
         "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 10,
+        "name": "profile_picture_id",
+        "type_info": "Uuid",
         "origin": {
           "Table": {
             "table": "employees",
-            "name": "role"
+            "name": "profile_picture_id"
           }
         }
       }
     ],
     "parameters": {
       "Left": [
-        "Varchar",
-        "Varchar",
-        "Varchar",
-        "Int4",
-        {
-          "Custom": {
-            "name": "valid_employment_types",
-            "kind": {
-              "Enum": [
-                "Permanent",
-                "Contract"
-              ]
-            }
-          }
-        },
-        "Int4",
-        "Uuid",
-        "Text",
-        "Text"
+        "Uuid"
       ]
     },
     "nullable": [
@@ -155,10 +143,11 @@
       false,
       false,
       false,
-      true,
       false,
-      false
+      false,
+      null,
+      true
     ]
   },
-  "hash": "6ebbdeae611fedcb5afd66f0698a274c8d340dddb9733793a6992ed30b6656cd"
+  "hash": "40ea0d6516148054dac7daf46d3c1cdd6795e550f9ef1b1dc5f44f8b66907126"
 }

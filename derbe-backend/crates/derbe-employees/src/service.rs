@@ -172,3 +172,72 @@ pub async fn send_password_reset(
     tx.commit().await?;
     Ok(())
 }
+
+use derbe_media::{
+    profile_picture,
+    repository::{self as media_repository, NewMediaFile},
+    upload::Upload,
+};
+
+pub async fn set_profile_picture(
+    unid: Uuid,
+    uploaded_by: Uuid,
+    upload: Upload,
+    ctx: &AppState,
+) -> Result<(), AppError> {
+    let resized = profile_picture::resize(upload.bytes).await?;
+    let byte_size = i32::try_from(resized.large.len()).unwrap_or(i32::MAX);
+    let id = Uuid::new_v4();
+
+    // Files first: if saving the row then fails, they're deleted again below.
+    profile_picture::store(&ctx.media, id, resized).await?;
+
+    let saved = async {
+        let mut tx = ctx.pool.begin().await?;
+        media_repository::insert(
+            &mut tx,
+            NewMediaFile {
+                id,
+                purpose: "profile_picture",
+                content_type: "image/jpeg",
+                byte_size,
+                original_filename: &upload.filename,
+                uploaded_by,
+            },
+        )
+        .await?;
+        let old = repository::set_profile_picture(&mut tx, unid, Some(id)).await?;
+        if let Some(old) = old {
+            media_repository::delete(&mut tx, old).await?;
+        }
+        tx.commit().await?;
+        Ok::<Option<Uuid>, AppError>(old)
+    }
+    .await;
+
+    match saved {
+        Ok(old) => {
+            if let Some(old) = old {
+                profile_picture::delete_files(&ctx.media, old).await;
+            }
+            Ok(())
+        }
+        Err(error) => {
+            profile_picture::delete_files(&ctx.media, id).await;
+            Err(error)
+        }
+    }
+}
+
+pub async fn remove_profile_picture(unid: Uuid, ctx: &AppState) -> Result<(), AppError> {
+    let mut tx = ctx.pool.begin().await?;
+    let old = repository::set_profile_picture(&mut tx, unid, None).await?;
+    if let Some(old) = old {
+        media_repository::delete(&mut tx, old).await?;
+    }
+    tx.commit().await?;
+    if let Some(old) = old {
+        profile_picture::delete_files(&ctx.media, old).await;
+    }
+    Ok(())
+}

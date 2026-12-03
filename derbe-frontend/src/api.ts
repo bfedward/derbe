@@ -66,8 +66,9 @@ export class ApiError extends Error {
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const headers = new Headers(init?.headers);
   headers.set("Accept", "application/json");
-  if (init?.body && !headers.has("Content-Type"))
+  if (init?.body && !(init.body instanceof FormData) && !headers.has("Content-Type")) {
     headers.set("Content-Type", "application/json");
+  }
   const response = await fetch(`${API_BASE_URL}${path}`, {
     ...init,
     headers,
@@ -128,6 +129,27 @@ export const setPassword = (body: SetPasswordRequest) =>
 
 export const resetEmployeePassword = (employee_unid: string) =>
   postJson<void>(`${API_PATHS.employees}/${employee_unid}/resetPassword`);
+
+export type ProfilePictureSize = "small" | "large";
+
+/** A fixed address per picture, so the browser can cache it. A new picture gets a new id. */
+export const profilePictureUrl = (pictureId: string, size: ProfilePictureSize) =>
+  `${API_BASE_URL}/profilePictures/${pictureId}/${size}`;
+
+export function setProfilePicture(employee_unid: string, file: File) {
+  const body = new FormData();
+  body.append("file", file);
+  return request<void>(`${API_PATHS.employees}/${employee_unid}/profilePicture`, {
+    method: "PUT",
+    body,
+  });
+}
+
+export function removeProfilePicture(employee_unid: string) {
+  return request<void>(`${API_PATHS.employees}/${employee_unid}/profilePicture`, {
+    method: "DELETE",
+  });
+}
 
 export function logout() {
   return postJson<{ ok: boolean }>(API_PATHS.logout);

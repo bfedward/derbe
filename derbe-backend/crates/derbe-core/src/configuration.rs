@@ -20,6 +20,12 @@ pub struct Settings {
     pub app_base_url: String,
     #[serde(default = "default_resend_base_url")]
     pub resend_base_url: String, // lets tests point at a fake server
+    /// S3-compatible storage for uploaded files.
+    pub s3_endpoint: String,
+    pub s3_region: String,
+    pub s3_bucket: String,
+    pub s3_access_key: SecretBox<String>,
+    pub s3_secret_key: SecretBox<String>,
 }
 
 #[derive(serde::Deserialize, Copy, Clone, PartialEq)]
@@ -59,6 +65,11 @@ mod tests {
             ("DATABASE_URL", "postgres://u:p@localhost/db"),
             ("JWT_SECRET", "s"),
             ("APP_ENV", "Production"),
+            ("S3_ENDPOINT", "http://localhost:9000"),
+            ("S3_REGION", "us-east-1"),
+            ("S3_BUCKET", "derbe-media-test"),
+            ("S3_ACCESS_KEY", "key"),
+            ("S3_SECRET_KEY", "secret"),
             (
                 "CORS_ORIGINS",
                 "https://a.example.com,https://b.example.com",

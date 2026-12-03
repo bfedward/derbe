@@ -56,6 +56,15 @@ pub enum AppError {
 
     #[error("An employee with this email address already exists")]
     DuplicateEmail,
+
+    #[error("{0}")]
+    PayloadTooLarge(String),
+
+    #[error("{0}")]
+    UnsupportedMediaType(String),
+
+    #[error("file storage failed: {0}")]
+    Storage(#[from] object_store::Error),
 }
 
 impl AppError {
@@ -76,10 +85,17 @@ impl IntoResponse for AppError {
             tracing::error!(error = %error, "database query failed");
         }
 
+        if let Self::Storage(error) = &self {
+            tracing::error!(error = %error, "file storage failed");
+        }
+
         let status = match &self {
-            Self::DatabaseQueryError(_) | Self::HashFailure | Self::TokenFailure => {
-                StatusCode::INTERNAL_SERVER_ERROR
-            }
+            Self::DatabaseQueryError(_)
+            | Self::HashFailure
+            | Self::TokenFailure
+            | Self::Storage(_) => StatusCode::INTERNAL_SERVER_ERROR,
+            Self::PayloadTooLarge(_) => StatusCode::PAYLOAD_TOO_LARGE,
+            Self::UnsupportedMediaType(_) => StatusCode::UNSUPPORTED_MEDIA_TYPE,
             Self::Unauthorized(_) => StatusCode::UNAUTHORIZED,
             Self::EntityUnidNotFound(_, _) => StatusCode::NOT_FOUND,
             Self::EntityNotFound(_, _) => StatusCode::NOT_FOUND,

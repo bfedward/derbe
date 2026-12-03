@@ -8,11 +8,11 @@ import {
   locationsQueryOptions,
 } from "@/api";
 import type { EmployeeResponse } from "@/bindings/EmployeeResponse";
+import { EmployeeAvatar } from "@/components/employee-avatar";
 import { OrganisationChart } from "@/components/my-components/organisation-chart";
 import { PageHeading } from "@/components/page-heading";
 import { QueryMessage } from "@/components/query-message";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import {
@@ -90,7 +90,6 @@ export function OrganisationPage() {
                 </TableHeader>
                 <TableBody>
                   {employees.map((employee) => {
-                    const initials = `${employee.first_name[0] ?? ""}${employee.last_name[0] ?? ""}`;
                     const manager = employees.find(
                       (candidate) => candidate.employee_unid === employee.manager_unid,
                     );
@@ -104,11 +103,13 @@ export function OrganisationPage() {
                       <TableRow key={employee.employee_unid}>
                         <TableCell className="font-medium">
                           <div className="flex items-center gap-3">
-                            <Avatar className="size-8">
-                              <AvatarFallback className="text-xs">
-                                {initials}
-                              </AvatarFallback>
-                            </Avatar>
+                            <EmployeeAvatar
+                              firstName={employee.first_name}
+                              lastName={employee.last_name}
+                              pictureId={employee.profile_picture_id}
+                              className="size-8"
+                              fallbackClassName="text-xs"
+                            />
                             {canOpen(employee) ? (
                               <Link
                                 className="text-primary hover:underline"

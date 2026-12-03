@@ -17,4 +17,6 @@ pub struct CurrentUser {
     pub last_name: String,
     pub email: String,
     pub role: EmployeeRole,
+    #[ts(type = "string | null")]
+    pub profile_picture_id: Option<Uuid>,
 }

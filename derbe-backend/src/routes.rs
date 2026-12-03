@@ -1,5 +1,6 @@
 use axum::{
     Router,
+    extract::DefaultBodyLimit,
     routing::{get, post, put},
 };
 
@@ -9,6 +10,7 @@ use derbe_employees::handlers as employee_handlers;
 use derbe_leave_requests::handlers as leave_request_handlers;
 use derbe_leave_types::handlers as leave_type_handlers;
 use derbe_locations::handlers as location_handlers;
+use derbe_media::handlers as media_handlers;
 
 pub fn router() -> Router<AppState> {
     Router::new()
@@ -29,6 +31,17 @@ pub fn router() -> Router<AppState> {
         .route(
             "/employees/{id}/resetPassword",
             post(employee_handlers::reset_password),
+        )
+        .route(
+            "/employees/{id}/profilePicture",
+            put(employee_handlers::set_profile_picture)
+                // axum refuses bodies over 2 MB by default. 5 MB, plus room for the form's own wrapping.
+                .layer(DefaultBodyLimit::max(5 * 1024 * 1024 + 64 * 1024))
+                .delete(employee_handlers::remove_profile_picture),
+        )
+        .route(
+            "/profilePictures/{id}/{size}",
+            get(media_handlers::get_profile_picture),
         )
         .route(
             "/employees/detailsTable",

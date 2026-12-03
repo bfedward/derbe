@@ -14,6 +14,7 @@ pub enum EmployeePermission {
     Create,
     Update,
     ResetPassword,
+    SetProfilePicture,
 }
 
 impl Permission for EmployeePermission {
@@ -27,6 +28,8 @@ impl Permission for EmployeePermission {
             // Which employees a role may update is decided by its scope.
             Self::Update => &[Admin, Manager],
             Self::ResetPassword => &[Admin, Manager],
+            // Everyone may change their own; the scope decides whose else.
+            Self::SetProfilePicture => ALL_ROLES,
         }
     }
 }
@@ -76,6 +79,10 @@ mod tests {
         assert_eq!(
             EmployeePermission::ResetPassword.roles_required(),
             &[Admin, Manager]
+        );
+        assert_eq!(
+            EmployeePermission::SetProfilePicture.roles_required(),
+            ALL_ROLES
         );
     }
 

@@ -51,6 +51,7 @@ import {
 } from "@/features/employees/constants";
 import { derbeKeys } from "@/query-keys";
 import { ROUTES } from "@/routes";
+import { ProfilePictureEditor } from "./profile-picture-editor";
 
 const employeeFormSchema = z.object({
   first_name: z.string().trim().min(1, "First name is required."),
@@ -190,6 +191,16 @@ function EmployeeFormFields({
       <PageHeading title={isEditing ? "Employee Details" : "New Employee Details"} />
       <Card>
         <CardContent className="pt-6">
+          {employee && (
+            <div className="mb-6 max-w-2xl border-b pb-6">
+              <ProfilePictureEditor
+                employeeUnid={employee.employee_unid}
+                firstName={employee.first_name}
+                lastName={employee.last_name}
+                pictureId={employee.profile_picture_id}
+              />
+            </div>
+          )}
           <Form {...form}>
             <form
               className="grid max-w-2xl gap-5"

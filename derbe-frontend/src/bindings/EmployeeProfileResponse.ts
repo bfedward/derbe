@@ -5,4 +5,4 @@ import type { EmploymentType } from "./EmploymentType";
 /**
  * The logged-in employee's own profile, with names instead of ids.
  */
-export type EmployeeProfileResponse = { employee_unid: string, first_name: string, last_name: string, email: string, job_title: string, role: EmployeeRole, employment_type: EmploymentType, division: string, location: string, manager: string | null, };
+export type EmployeeProfileResponse = { employee_unid: string, first_name: string, last_name: string, email: string, job_title: string, role: EmployeeRole, employment_type: EmploymentType, division: string, location: string, manager: string | null, profile_picture_id: string | null, };

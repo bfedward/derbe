@@ -3,7 +3,6 @@ import { ChevronsUpDown, LogOut, UserRound } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { logout } from "@/api";
 import type { CurrentUser } from "@/bindings/CurrentUser";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -20,6 +19,7 @@ import {
 } from "@/components/ui/sidebar";
 import { ROLE_LABELS } from "@/features/employees/constants";
 import { ROUTES } from "@/routes";
+import { EmployeeAvatar } from "./employee-avatar";
 
 export function NavUser({ user }: { user: CurrentUser }) {
   const { isMobile } = useSidebar();
@@ -33,7 +33,6 @@ export function NavUser({ user }: { user: CurrentUser }) {
     },
   });
   const fullName = `${user.first_name} ${user.last_name}`;
-  const initials = `${user.first_name[0] ?? ""}${user.last_name[0] ?? ""}`;
 
   return (
     <SidebarMenu>
@@ -44,9 +43,13 @@ export function NavUser({ user }: { user: CurrentUser }) {
               size="lg"
               className="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
             >
-              <Avatar className="size-8 rounded-lg">
-                <AvatarFallback className="rounded-lg">{initials}</AvatarFallback>
-              </Avatar>
+              <EmployeeAvatar
+                firstName={user.first_name}
+                lastName={user.last_name}
+                pictureId={user.profile_picture_id}
+                shape="square"
+                className="size-8"
+              />
               <div className="grid flex-1 text-left text-sm leading-tight">
                 <span className="truncate font-medium">{fullName}</span>
                 <span className="truncate text-xs">{ROLE_LABELS[user.role]}</span>

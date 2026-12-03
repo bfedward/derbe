@@ -6,6 +6,7 @@ use axum::{
     middleware,
     routing::{get, post},
 };
+
 use secrecy::ExposeSecret;
 use sqlx::postgres::PgPoolOptions;
 use thiserror::Error;
@@ -36,6 +37,9 @@ pub enum ServeError {
 
     #[error("HTTP server failed")]
     Server(#[source] std::io::Error),
+
+    #[error("failed to configure file storage")]
+    Storage(#[from] object_store::Error),
 }
 
 pub async fn serve(configuration: Settings) -> Result<(), ServeError> {
@@ -46,6 +50,8 @@ pub async fn serve(configuration: Settings) -> Result<(), ServeError> {
 
     // Embedded at compile time, so the container needs no sqlx-cli to start on an empty database.
     sqlx::migrate!("./migrations").run(&pool).await?;
+
+    let media = derbe_core::storage::MediaStore::from_settings(&configuration)?;
 
     worker::spawn(
         pool.clone(),
@@ -61,6 +67,7 @@ pub async fn serve(configuration: Settings) -> Result<(), ServeError> {
         pool,
         jwt_secret: Arc::new(configuration.jwt_secret),
         app_env: configuration.app_env,
+        media,
     };
 
     let app = app_router(state, &configuration.cors_origins);

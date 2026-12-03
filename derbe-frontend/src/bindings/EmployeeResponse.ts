@@ -2,4 +2,4 @@
 import type { EmployeeRole } from "./EmployeeRole";
 import type { EmploymentType } from "./EmploymentType";
 
-export type EmployeeResponse = { employee_unid: string, first_name: string, last_name: string, job_title: string, division_id: number, employment_type: EmploymentType, location_id: number, manager_unid: string | null, email: string, role: EmployeeRole, };
+export type EmployeeResponse = { employee_unid: string, first_name: string, last_name: string, job_title: string, division_id: number, employment_type: EmploymentType, location_id: number, manager_unid: string | null, email: string, role: EmployeeRole, profile_picture_id: string | null, };

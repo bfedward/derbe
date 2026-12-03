@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n        SELECT unid, first_name, last_name, email, role AS \"role!: EmployeeRole\"\n        FROM employees\n        WHERE unid = $1\n          AND deleted_at IS NULL\n        ",
+  "query": "\n        SELECT unid, first_name, last_name, email, role AS \"role!: EmployeeRole\", profile_picture_id\n        FROM employees\n        WHERE unid = $1\n          AND deleted_at IS NULL\n        ",
   "describe": {
     "columns": [
       {
@@ -57,6 +57,17 @@
             "name": "role"
           }
         }
+      },
+      {
+        "ordinal": 5,
+        "name": "profile_picture_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "employees",
+            "name": "profile_picture_id"
+          }
+        }
       }
     ],
     "parameters": {
@@ -69,8 +80,9 @@
       false,
       false,
       false,
-      false
+      false,
+      true
     ]
   },
-  "hash": "21147e9633f1710f874e54e06a12eca5326eda2ec75c50cd951c54708a1a583c"
+  "hash": "97ee5053ae655f2a97faf8a73b708219de8cee16b7173aceb84b37e7e69939dd"
 }

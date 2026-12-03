@@ -20,6 +20,8 @@ pub struct EmployeeResponse {
     pub manager_unid: Option<Uuid>,
     pub email: String,
     pub role: EmployeeRole,
+    #[ts(type = "string | null")]
+    pub profile_picture_id: Option<Uuid>,
 }
 
 #[derive(Serialize, Deserialize, TS)]
@@ -50,4 +52,6 @@ pub struct EmployeeProfileResponse {
     pub division: String,
     pub location: String,
     pub manager: Option<String>,
+    #[ts(type = "string | null")]
+    pub profile_picture_id: Option<Uuid>,
 }
