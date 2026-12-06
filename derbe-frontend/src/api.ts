@@ -84,13 +84,29 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return (await response.json()) as T;
 }
 
-/** The backend's `{ "error": "..." }` message, with nicer wording for common statuses. */
+/** Shown when the response isn't one of Derbe's own `{ "error": "..." }` messages. */
+const STATUS_MESSAGES: Record<number, string> = {
+  400: "The request wasn't valid.",
+  401: "Your session has expired. Sign in again.",
+  404: "That couldn't be found.",
+  413: "That file is too large.",
+  415: "That type of file isn't accepted.",
+  429: "Too many requests. Wait a moment and try again.",
+  502: "Derbe is unavailable right now. Try again in a minute.",
+  503: "Derbe is unavailable right now. Try again in a minute.",
+  504: "Derbe took too long to respond. Try again.",
+};
+
+/**
+ * A message that's safe to show. Derbe's own `{ "error": "..." }` text is shown as it is.
+ * Anything else (an nginx error page, a plain-text rejection from a library) gets a message
+ * for its status instead, so raw HTML and server details never reach the screen.
+ */
 async function errorMessage(response: Response): Promise<string> {
   if (response.status === 403) return "You don't have permission to view this.";
 
-  const body = await response.text();
   try {
-    const parsed: unknown = JSON.parse(body);
+    const parsed: unknown = await response.json();
     if (
       parsed &&
       typeof parsed === "object" &&
@@ -100,9 +116,12 @@ async function errorMessage(response: Response): Promise<string> {
       return parsed.error;
     }
   } catch {
-    // Not JSON: fall through to the raw body.
+    // Not JSON: use the message for its status below.
   }
-  return body || `${response.status} ${response.statusText}`;
+  return (
+    STATUS_MESSAGES[response.status] ??
+    `Something went wrong (error ${response.status}). Try again.`
+  );
 }
 
 function postJson<T>(path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
