@@ -36,6 +36,7 @@ image.workspace = true
 reqwest.workspace = true
 serde_json.workspace = true
 uuid.workspace = true
+derbe-media = { workspace = true, features = ["testing"] }
 
 
 [workspace.dependencies]
@@ -48,6 +49,7 @@ hex = "0.4"
 http = "1.6"
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }
 jsonwebtoken = { version = "12", features = ["rust_crypto"] }
+lopdf = "0.48"
 object_store = { version = "0.14", features = ["aws"] }
 pwhash = "1"
 rand = "0.10"

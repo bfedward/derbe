@@ -18,8 +18,8 @@ use derbe_leave_requests::{
             LeaveRequestValues, MyLeaveRequest,
         },
         response::{
-            AllLeaveInnerResponse, AllLeaveResponse, LeaveRequestDetailsResponse,
-            LeaveRequestResponse, MyLeaveResponse, TeamLeaveResponse,
+            AllLeaveInnerResponse, AllLeaveResponse, AttachmentResponse,
+            LeaveRequestDetailsResponse, LeaveRequestResponse, MyLeaveResponse, TeamLeaveResponse,
         },
     },
     model::HalfDayOptions,
@@ -52,6 +52,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     LeaveRequestCreate::export_all(&config)?;
     LeaveRequestValues::export_all(&config)?;
     LeaveRequestUpdate::export_all(&config)?;
+    AttachmentResponse::export_all(&config)?;
     AllLeaveRequest::export_all(&config)?;
     MyLeaveRequest::export_all(&config)?;
     TeamLeaveResponse::export_all(&config)?;

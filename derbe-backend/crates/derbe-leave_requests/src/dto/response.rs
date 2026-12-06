@@ -35,6 +35,9 @@ pub struct LeaveRequestDetailsResponse {
     pub can_cancel: bool,
     /// The logged-in user is the employee and may send the request back to their manager.
     pub can_resubmit: bool,
+    pub attachments: Vec<AttachmentResponse>,
+    /// The request is still Pending or More Info Required, so attachments can be added or removed.
+    pub can_change_attachments: bool,
 }
 
 #[derive(Serialize, Deserialize, TS)]
@@ -77,4 +80,16 @@ pub struct TeamLeaveResponse {
     pub date_to: NaiveDate,
     pub total_duration: f64,
     pub date_requested: DateTime<Utc>,
+}
+
+#[derive(Debug, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct AttachmentResponse {
+    #[ts(type = "string")]
+    pub id: Uuid,
+    pub filename: String,
+    pub content_type: String,
+    pub byte_size: i32,
+    pub uploaded_by: String,
+    pub uploaded_at: DateTime<Utc>,
 }

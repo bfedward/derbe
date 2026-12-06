@@ -7,7 +7,7 @@ use crate::dto::request::{
     MyLeaveRequest,
 };
 use crate::dto::response::{
-    AllLeaveInnerResponse, AllLeaveResponse, MyLeaveResponse, TeamLeaveResponse,
+    AllLeaveInnerResponse, AllLeaveResponse, AttachmentResponse, MyLeaveResponse, TeamLeaveResponse,
 };
 use crate::model::{EmailDetails, LeaveRequestNames};
 use chrono::{NaiveDate, Utc};
@@ -490,4 +490,99 @@ pub async fn get_email_details(
     .fetch_optional(&mut *conn)
     .await?
     .ok_or_else(|| AppError::EntityNotFound(id, ENTITY.to_owned()))
+}
+
+pub async fn list_attachments(
+    id: i32,
+    ctx: &AppState,
+) -> Result<Vec<AttachmentResponse>, AppError> {
+    Ok(sqlx::query_as!(
+        AttachmentResponse,
+        r#"
+            SELECT m.id,
+                   m.original_filename AS filename,
+                   m.content_type,
+                   m.byte_size,
+                   e.first_name || ' ' || e.last_name AS "uploaded_by!",
+                   m.created_at AS uploaded_at
+            FROM leave_request_attachments a
+            JOIN media_files m ON m.id = a.media_file_id
+            JOIN employees e ON e.unid = m.uploaded_by
+            WHERE a.leave_request_id = $1
+            ORDER BY m.created_at, m.id
+        "#,
+        id
+    )
+    .fetch_all(&ctx.pool)
+    .await?)
+}
+
+/// One attachment, only if it belongs to this request.
+pub async fn get_attachment(
+    id: i32,
+    attachment_id: Uuid,
+    ctx: &AppState,
+) -> Result<AttachmentResponse, AppError> {
+    sqlx::query_as!(
+        AttachmentResponse,
+        r#"
+            SELECT m.id,
+                   m.original_filename AS filename,
+                   m.content_type,
+                   m.byte_size,
+                   e.first_name || ' ' || e.last_name AS "uploaded_by!",
+                   m.created_at AS uploaded_at
+            FROM leave_request_attachments a
+            JOIN media_files m ON m.id = a.media_file_id
+            JOIN employees e ON e.unid = m.uploaded_by
+            WHERE a.leave_request_id = $1 AND a.media_file_id = $2
+        "#,
+        id,
+        attachment_id
+    )
+    .fetch_optional(&ctx.pool)
+    .await?
+    .ok_or_else(|| AppError::EntityUnidNotFound(attachment_id, "Attachment".to_owned()))
+}
+
+pub async fn count_attachments(conn: &mut PgConnection, id: i32) -> Result<i64, AppError> {
+    Ok(sqlx::query_scalar!(
+        r#"SELECT count(*) AS "count!" FROM leave_request_attachments WHERE leave_request_id = $1"#,
+        id
+    )
+    .fetch_one(&mut *conn)
+    .await?)
+}
+
+pub async fn insert_attachment(
+    conn: &mut PgConnection,
+    id: i32,
+    attachment_id: Uuid,
+) -> Result<(), AppError> {
+    sqlx::query!(
+        "INSERT INTO leave_request_attachments (media_file_id, leave_request_id) VALUES ($1, $2)",
+        attachment_id,
+        id
+    )
+    .execute(&mut *conn)
+    .await?;
+    Ok(())
+}
+
+/// Removes the link to the request. False if the file isn't attached to this request.
+pub async fn delete_attachment(
+    conn: &mut PgConnection,
+    id: i32,
+    attachment_id: Uuid,
+) -> Result<bool, AppError> {
+    Ok(sqlx::query_scalar!(
+        "DELETE FROM leave_request_attachments
+         WHERE leave_request_id = $1 AND media_file_id = $2
+         RETURNING media_file_id",
+        id,
+        attachment_id
+    )
+    .fetch_optional(&mut *conn)
+    .await?
+    .is_some())
 }

@@ -13,6 +13,7 @@ pub enum LeaveRequestPermission {
     Update,
     Approve,
     Reject,
+    ChangeAttachments,
 }
 
 impl Permission for LeaveRequestPermission {
@@ -28,6 +29,7 @@ impl Permission for LeaveRequestPermission {
             Self::Update => &[Admin, Manager, RegularUser],
             Self::Approve => &[Admin, Manager],
             Self::Reject => &[Admin, Manager, RegularUser],
+            Self::ChangeAttachments => &[Admin, Manager, RegularUser],
         }
     }
 }

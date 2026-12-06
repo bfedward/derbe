@@ -70,6 +70,17 @@ pub fn router() -> Router<AppState> {
             "/leaveRequests/{id}/status",
             put(leave_request_handlers::update_leave_request_status),
         )
+        .route(
+            "/leaveRequests/{id}/attachments",
+            post(leave_request_handlers::add_attachment)
+                // 10 MB for a PDF, plus room for the form's own wrapping.
+                .layer(DefaultBodyLimit::max(10 * 1024 * 1024 + 64 * 1024)),
+        )
+        .route(
+            "/leaveRequests/{id}/attachments/{attachment_id}",
+            get(leave_request_handlers::open_attachment)
+                .delete(leave_request_handlers::remove_attachment),
+        )
         .route("/myLeave", post(leave_request_handlers::get_my_leave))
         .route("/teamLeave", get(leave_request_handlers::get_team_leave))
         .route("/allLeave", post(leave_request_handlers::get_all_leave))

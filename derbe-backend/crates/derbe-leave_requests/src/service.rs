@@ -10,6 +10,12 @@ use derbe_email::{
 };
 use derbe_employees as employees;
 use derbe_leave_types as leave_types;
+use derbe_media::{
+    attachment,
+    repository::{self as media_repository, NewMediaFile},
+    upload::Upload,
+};
+use url::Url;
 use uuid::Uuid;
 
 use crate::{
@@ -18,7 +24,7 @@ use crate::{
             AllLeaveRequest, LeaveRequestCreate, LeaveRequestStatusUpdate, LeaveRequestUpdate,
             LeaveRequestValues, MyLeaveRequest,
         },
-        response::{AllLeaveResponse, MyLeaveResponse, TeamLeaveResponse},
+        response::{AllLeaveResponse, AttachmentResponse, MyLeaveResponse, TeamLeaveResponse},
     },
     model::{LeaveRequest, LeaveRequestNames},
     repository,
@@ -238,4 +244,109 @@ fn requested_days(values: &LeaveRequestValues) -> Result<f64, AppError> {
         ));
     }
     Ok(days)
+}
+
+fn ensure_attachments_can_change(status: LeaveStatus) -> Result<(), AppError> {
+    if matches!(status, LeaveStatus::Pending | LeaveStatus::MoreInfoReq) {
+        Ok(())
+    } else {
+        Err(AppError::ValidationFailed(
+            "Attachments can only be changed while a request is pending or waiting for more information."
+                .to_owned(),
+        ))
+    }
+}
+
+pub async fn list_attachments(
+    id: i32,
+    ctx: &AppState,
+) -> Result<Vec<AttachmentResponse>, AppError> {
+    repository::list_attachments(id, ctx).await
+}
+
+pub async fn add_attachment(
+    id: i32,
+    uploaded_by: Uuid,
+    upload: Upload,
+    ctx: &AppState,
+) -> Result<AttachmentResponse, AppError> {
+    // A quick check before storing anything, so a refusal doesn't upload the file first.
+    // It's checked again under the lock below, which is the check that counts. It also
+    // comes first because it's cheap, so a decided request isn't refused only after
+    // reading a 10 MB PDF.
+    ensure_attachments_can_change(repository::get_by_id(id, ctx).await?.leave_status)?;
+
+    let (kind, bytes) = attachment::check_upload(upload.bytes).await?;
+    let byte_size = i32::try_from(bytes.len()).unwrap_or(i32::MAX);
+
+    let attachment_id = Uuid::new_v4();
+    attachment::store(&ctx.media, attachment_id, kind, &upload.filename, bytes).await?;
+
+    let saved = async {
+        let mut tx = ctx.pool.begin().await?;
+        // Locks the request: a decision, or another upload, waits until this commits.
+        let request = repository::get_for_update(&mut tx, id).await?;
+        ensure_attachments_can_change(request.leave_status)?;
+        if repository::count_attachments(&mut tx, id).await? >= attachment::MAX_PER_REQUEST {
+            return Err(AppError::ValidationFailed(
+                "A leave request can have up to 5 attachments.".to_owned(),
+            ));
+        }
+        media_repository::insert(
+            &mut tx,
+            NewMediaFile {
+                id: attachment_id,
+                purpose: "leave_attachment",
+                content_type: kind.content_type(),
+                byte_size,
+                original_filename: &upload.filename,
+                uploaded_by,
+            },
+        )
+        .await?;
+        repository::insert_attachment(&mut tx, id, attachment_id).await?;
+        tx.commit().await?;
+        Ok(())
+    }
+    .await;
+
+    if let Err(error) = saved {
+        attachment::delete_file(&ctx.media, attachment_id).await;
+        return Err(error);
+    }
+    repository::get_attachment(id, attachment_id, ctx).await
+}
+
+pub async fn remove_attachment(
+    id: i32,
+    attachment_id: Uuid,
+    ctx: &AppState,
+) -> Result<(), AppError> {
+    let mut tx = ctx.pool.begin().await?;
+    let request = repository::get_for_update(&mut tx, id).await?;
+    ensure_attachments_can_change(request.leave_status)?;
+    if !repository::delete_attachment(&mut tx, id, attachment_id).await? {
+        return Err(AppError::EntityUnidNotFound(
+            attachment_id,
+            "Attachment".to_owned(),
+        ));
+    }
+    media_repository::delete(&mut tx, attachment_id).await?;
+    tx.commit().await?;
+
+    attachment::delete_file(&ctx.media, attachment_id).await;
+    Ok(())
+}
+
+/// A short-lived link to the file, only if it's attached to this request.
+pub async fn attachment_link(
+    id: i32,
+    attachment_id: Uuid,
+    ctx: &AppState,
+) -> Result<Url, AppError> {
+    repository::get_attachment(id, attachment_id, ctx).await?;
+    Ok(ctx
+        .media
+        .signed_url(&attachment::key(attachment_id), attachment::LINK_LIFETIME)
+        .await?)
 }

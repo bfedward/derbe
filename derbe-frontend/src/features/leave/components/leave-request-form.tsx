@@ -1,14 +1,13 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
-import { CalendarDays } from "lucide-react";
+import { CalendarDays, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { DateRange } from "react-day-picker";
 import { useForm, useWatch } from "react-hook-form";
 import { useNavigate } from "react-router-dom";
 import { z } from "zod";
-
-import { createLeaveRequest } from "@/api";
+import { addLeaveAttachment, createLeaveRequest } from "@/api";
 import type { CurrentUser } from "@/bindings/CurrentUser";
 import type { LeaveRequestCreate } from "@/bindings/LeaveRequestCreate";
 import type { LeaveTypeResponse } from "@/bindings/LeaveTypeResponse";
@@ -26,6 +25,7 @@ import {
   FormMessage,
   FormField as RHFField,
 } from "@/components/ui/form";
+import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import {
   Select,
@@ -35,6 +35,11 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { formatFileSize, MAX_ATTACHMENTS } from "@/features/leave/attachments";
+import {
+  AttachmentChooser,
+  AttachmentIcon,
+} from "@/features/leave/components/attachment-chooser";
 import {
   HALF_DAY_OPTIONS,
   SINGLE_DAY_HALF_DAY_OPTIONS,
@@ -46,6 +51,9 @@ import { ROUTES } from "@/routes";
 
 /** Someone the current user may request leave for. */
 export type EmployeeOption = { unid: string; name: string };
+
+/** A chosen file, with a key so React can tell two files with the same name apart. */
+type ChosenFile = { key: string; file: File };
 
 const leaveRequestFormSchema = z
   .object({
@@ -111,6 +119,9 @@ export function LeaveRequestForm({
   // The first day clicked since the picker opened, while waiting for an optional second.
   const [rangeStart, setRangeStart] = useState<Date | undefined>();
 
+  // Kept outside react-hook-form: they're uploaded after the request exists, not sent with it.
+  const [files, setFiles] = useState<ChosenFile[]>([]);
+
   // While picking, highlight just the first day; otherwise show what's in the form.
   const selectedRange: DateRange = rangeStart
     ? { from: rangeStart, to: rangeStart }
@@ -163,7 +174,13 @@ export function LeaveRequestForm({
   }, [halfDays, isSingleDay, setValue]);
 
   const mutation = useMutation({
-    mutationFn: (values: LeaveRequestFormValues) => {
+    mutationFn: async ({
+      values,
+      files,
+    }: {
+      values: LeaveRequestFormValues;
+      files: File[];
+    }) => {
       const request: LeaveRequestCreate = {
         employee_unid: values.employee_unid,
         leave_type_id: values.leave_type_id,
@@ -177,12 +194,38 @@ export function LeaveRequestForm({
         date_finalised: null,
         notes: values.notes || null,
       };
-      return createLeaveRequest(request);
+      const created = await createLeaveRequest(request);
+
+      // Files can only be attached to a request that exists, so they go up afterwards,
+      // one at a time. A failure doesn't undo the request: it's reported on its page.
+      const failed: string[] = [];
+      for (const file of files) {
+        try {
+          await addLeaveAttachment(created.id, file);
+        } catch (error) {
+          const reason = error instanceof Error ? error.message : "Upload failed.";
+          failed.push(`"${file.name}": ${reason}`);
+        }
+      }
+      return { created, failed };
     },
-    onSuccess: async (request) => {
+    onSuccess: async ({ created, failed }) => {
       await queryClient.invalidateQueries({ queryKey: derbeKeys.myLeaveAll() });
       await queryClient.invalidateQueries({ queryKey: derbeKeys.teamLeave() });
-      navigate(ROUTES.leaveRequest(request.id));
+      navigate(
+        ROUTES.leaveRequest(created.id),
+        failed.length > 0
+          ? {
+              state: {
+                message: `Your request was submitted, but ${
+                  failed.length === 1 ? "this file wasn't" : "these files weren't"
+                } attached. You can add ${
+                  failed.length === 1 ? "it" : "them"
+                } below.\n${failed.join("\n")}`,
+              },
+            }
+          : undefined,
+      );
     },
   });
 
@@ -195,7 +238,9 @@ export function LeaveRequestForm({
             <form
               className="grid max-w-2xl gap-5"
               autoComplete="off"
-              onSubmit={form.handleSubmit((values) => mutation.mutate(values))}
+              onSubmit={form.handleSubmit((values) =>
+                mutation.mutate({ values, files: files.map(({ file }) => file) }),
+              )}
             >
               <RHFField
                 control={control}
@@ -366,6 +411,48 @@ export function LeaveRequestForm({
                 )}
               />
 
+              <div className="grid gap-2">
+                <Label>Attachments</Label>
+                {files.length > 0 && (
+                  <ul className="grid gap-1">
+                    {files.map(({ key, file }) => (
+                      <li key={key} className="flex items-center gap-2 text-sm">
+                        <AttachmentIcon contentType={file.type} />
+                        <span className="truncate">{file.name}</span>
+                        <span className="shrink-0 text-muted-foreground">
+                          {formatFileSize(file.size)}
+                        </span>
+                        <Button
+                          type="button"
+                          size="icon"
+                          variant="ghost"
+                          className="ml-auto size-7"
+                          aria-label={`Remove ${file.name}`}
+                          disabled={mutation.isPending}
+                          onClick={() =>
+                            setFiles((current) =>
+                              current.filter((chosen) => chosen.key !== key),
+                            )
+                          }
+                        >
+                          <X />
+                        </Button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                <AttachmentChooser
+                  remaining={MAX_ATTACHMENTS - files.length}
+                  disabled={mutation.isPending}
+                  onChoose={(chosen) =>
+                    setFiles((current) => [
+                      ...current,
+                      ...chosen.map((file) => ({ key: crypto.randomUUID(), file })),
+                    ])
+                  }
+                />
+              </div>
+
               {mutation.error && <ErrorAlert error={mutation.error} />}
 
               <div className="flex gap-2">
@@ -384,7 +471,11 @@ export function LeaveRequestForm({
                     requestableLeaveTypes.length === 0
                   }
                 >
-                  {mutation.isPending ? "Submitting…" : "Submit"}
+                  {mutation.isPending
+                    ? files.length > 0
+                      ? "Submitting and uploading…"
+                      : "Submitting…"
+                    : "Submit"}
                 </Button>
               </div>
             </form>

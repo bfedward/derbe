@@ -18,6 +18,7 @@ import type { MyLeaveRequest } from "@/bindings/MyLeaveRequest";
 import type { MyLeaveResponse } from "@/bindings/MyLeaveResponse";
 import { dateRangeIso } from "@/lib/dates";
 import { derbeKeys } from "@/query-keys";
+import type { AttachmentResponse } from "./bindings/AttachmentResponse";
 import type { CurrentUser } from "./bindings/CurrentUser";
 import type { DivisionCreate } from "./bindings/DivisionCreate";
 import type { LeaveRequestDetailsResponse } from "./bindings/LeaveRequestDetailsResponse";
@@ -241,6 +242,32 @@ export function updateLeaveRequest(id: number, input: LeaveRequestUpdate) {
 
 export function updateLeaveRequestStatus(id: number, input: LeaveRequestStatusUpdate) {
   return putJson<LeaveRequestResponse>(`${API_PATHS.leaveRequests}/${id}/status`, input);
+}
+
+/**
+ * Where a link opens an attachment. The backend checks the user may see it, then
+ * redirects to a short-lived link on the storage server.
+ */
+export const leaveAttachmentUrl = (requestId: number, attachmentId: string) =>
+  `${API_BASE_URL}${API_PATHS.leaveRequests}/${requestId}/attachments/${attachmentId}`;
+
+export function addLeaveAttachment(requestId: number, file: File) {
+  const body = new FormData();
+  body.append("file", file);
+  return request<AttachmentResponse>(
+    `${API_PATHS.leaveRequests}/${requestId}/attachments`,
+    {
+      method: "POST",
+      body,
+    },
+  );
+}
+
+export function removeLeaveAttachment(requestId: number, attachmentId: string) {
+  return request<void>(
+    `${API_PATHS.leaveRequests}/${requestId}/attachments/${attachmentId}`,
+    { method: "DELETE" },
+  );
 }
 
 export const currentUserQueryOptions = () =>

@@ -9,6 +9,7 @@ import type { LeaveStatus } from "@/bindings/LeaveStatus";
 import { Detail } from "@/components/detail";
 import { PageHeading } from "@/components/page-heading";
 import { ErrorAlert, QueryMessage } from "@/components/query-message";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { LeaveStatusBadge } from "@/features/leave/components/leave-status-badge";
@@ -18,8 +19,10 @@ import {
 } from "@/features/leave/constants";
 import { halfDaySelection } from "@/features/leave/leave-requests";
 import { formatDate, parseLocalDate } from "@/lib/dates";
+import { useFlashMessage } from "@/lib/flash-message";
 import { derbeKeys } from "@/query-keys";
 import { ROUTES } from "@/routes";
+import { LeaveRequestAttachments } from "../components/leave-request-attachments";
 
 function formatDateRange(dateFrom: string, dateTo: string) {
   const from = format(parseLocalDate(dateFrom), "dd/MM/yyyy");
@@ -48,6 +51,8 @@ export function LeaveRequestProfilePage() {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const [confirmingCancel, setConfirmingCancel] = useState(false);
+  // Set by the leave request form when some of its files couldn't be attached.
+  const flashMessage = useFlashMessage();
 
   const query = useQuery({
     ...leaveRequestQueryOptions(requestId),
@@ -87,6 +92,13 @@ export function LeaveRequestProfilePage() {
       />
       <Card>
         <CardContent className="grid max-w-2xl gap-6 pt-6">
+          {flashMessage && (
+            <Alert>
+              <AlertDescription className="whitespace-pre-line">
+                {flashMessage}
+              </AlertDescription>
+            </Alert>
+          )}
           <dl className="grid gap-5 sm:grid-cols-2">
             <Detail label="Employee">{request.employee_name}</Detail>
             <Detail label="Status">
@@ -110,6 +122,8 @@ export function LeaveRequestProfilePage() {
               </Detail>
             </div>
           </dl>
+
+          <LeaveRequestAttachments request={request} />
 
           <p className="text-sm text-muted-foreground">
             Requested {formatDate(request.date_requested.slice(0, 10))}

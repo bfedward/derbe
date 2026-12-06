@@ -172,6 +172,9 @@ pub async fn login_client(app: &TestApp, user: &SeededUser) -> Client {
     headers.insert(COOKIE, HeaderValue::from_str(session).unwrap());
     Client::builder()
         .default_headers(headers)
+        // Hand redirects back to the test instead of following them, so tests can check
+        // where a response points (attachment links point at storage, not at Derbe).
+        .redirect(reqwest::redirect::Policy::none())
         .build()
         .expect("Failed to build the client")
 }
