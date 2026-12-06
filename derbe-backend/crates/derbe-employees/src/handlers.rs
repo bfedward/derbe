@@ -19,7 +19,7 @@ use validator::Validate;
 use crate::{
     dto::{
         request::{EmployeeCreate, EmployeeUpdate},
-        response::{EmployeeDetailsResponse, EmployeeProfileResponse, EmployeeResponse},
+        response::{EmployeeProfileResponse, EmployeeResponse},
     },
     permission::{self, EmployeePermission},
     service,
@@ -31,15 +31,6 @@ pub async fn list_employees(
 ) -> Result<Json<Vec<EmployeeResponse>>, AppError> {
     authorize(&user, EmployeePermission::List)?;
     Ok(Json(service::list(&state).await?))
-}
-
-pub async fn get_employee_details_table(
-    Extension(user): Extension<AuthenticatedUser>,
-    State(state): State<AppState>,
-) -> Result<Json<Vec<EmployeeDetailsResponse>>, AppError> {
-    authorize(&user, EmployeePermission::List)?;
-    let employees = service::get_employee_details_table(&state).await?;
-    Ok(Json(employees))
 }
 
 pub async fn get_employee(

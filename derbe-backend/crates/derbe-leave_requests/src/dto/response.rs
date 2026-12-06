@@ -43,6 +43,8 @@ pub struct LeaveRequestDetailsResponse {
 #[derive(Serialize, Deserialize, TS)]
 #[ts(export)]
 pub struct AllLeaveResponse {
+    #[ts(type = "string")]
+    pub employee_unid: Uuid,
     pub employee_name: String,
     pub leaves: Vec<AllLeaveInnerResponse>,
 }

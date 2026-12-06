@@ -7,7 +7,7 @@ use derbe_divisions::dto::{
 use derbe_employees::{
     dto::{
         request::{EmployeeCreate, EmployeeUpdate},
-        response::{EmployeeDetailsResponse, EmployeeProfileResponse, EmployeeResponse},
+        response::{EmployeeProfileResponse, EmployeeResponse},
     },
     model::EmploymentType,
 };
@@ -59,7 +59,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     LeaveRequestStatusUpdate::export_all(&config)?;
     DivisionResponse::export_all(&config)?;
     EmployeeResponse::export_all(&config)?;
-    EmployeeDetailsResponse::export_all(&config)?;
     LeaveRequestResponse::export_all(&config)?;
     AllLeaveResponse::export_all(&config)?;
     AllLeaveInnerResponse::export_all(&config)?;

@@ -1,16 +1,27 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n            SELECT \n                CONCAT(e.first_name, ' ', e.last_name) AS employee_name, \n                lr.date_from, \n                lr.date_to, \n                lr.first_day_half, \n                lr.last_day_half,\n                lt.colour\n            FROM leave_requests lr\n            JOIN employees e ON lr.employee_unid = e.unid\n            JOIN leave_types lt ON lr.leave_type_id = lt.id\n            WHERE lr.leave_status = 'Accepted'\n            AND lr.date_from <= $2\n            AND lr.date_to >= $1\n            ORDER BY e.last_name, e.first_name, lr.date_from DESC\n            ",
+  "query": "\n            SELECT\n                e.unid AS employee_unid,\n                e.first_name || ' ' || e.last_name AS \"employee_name!\",\n                lr.date_from,\n                lr.date_to,\n                lr.first_day_half,\n                lr.last_day_half,\n                lt.colour\n            FROM leave_requests lr\n            JOIN employees e ON lr.employee_unid = e.unid\n            JOIN leave_types lt ON lr.leave_type_id = lt.id\n            WHERE lr.leave_status = 'Accepted'\n              AND e.deleted_at IS NULL\n              AND lr.date_from <= $2\n              AND lr.date_to >= $1\n            -- e.unid separates people with the same name and keeps each person's rows together.\n            ORDER BY e.last_name, e.first_name, e.unid, lr.date_from DESC\n            ",
   "describe": {
     "columns": [
       {
         "ordinal": 0,
-        "name": "employee_name",
+        "name": "employee_unid",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "employees",
+            "name": "unid"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "employee_name!",
         "type_info": "Text",
         "origin": "Expression"
       },
       {
-        "ordinal": 1,
+        "ordinal": 2,
         "name": "date_from",
         "type_info": "Date",
         "origin": {
@@ -21,7 +32,7 @@
         }
       },
       {
-        "ordinal": 2,
+        "ordinal": 3,
         "name": "date_to",
         "type_info": "Date",
         "origin": {
@@ -32,7 +43,7 @@
         }
       },
       {
-        "ordinal": 3,
+        "ordinal": 4,
         "name": "first_day_half",
         "type_info": "Bool",
         "origin": {
@@ -43,7 +54,7 @@
         }
       },
       {
-        "ordinal": 4,
+        "ordinal": 5,
         "name": "last_day_half",
         "type_info": "Bool",
         "origin": {
@@ -54,7 +65,7 @@
         }
       },
       {
-        "ordinal": 5,
+        "ordinal": 6,
         "name": "colour",
         "type_info": "Varchar",
         "origin": {
@@ -72,6 +83,7 @@
       ]
     },
     "nullable": [
+      false,
       null,
       false,
       false,
@@ -80,5 +92,5 @@
       false
     ]
   },
-  "hash": "a846221d6ef221402f68d03954516d1107ccfd394c00ae61e85acbea60c56bd8"
+  "hash": "329794858ddb3360ece3f3a923461d5847833d4904201fd83b29beec005838cb"
 }

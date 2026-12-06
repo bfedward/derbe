@@ -1,6 +1,5 @@
 use derbe_core::error::AppError;
 use derbe_core::state::AppState;
-use std::collections::HashMap;
 
 use crate::dto::request::{
     AllLeaveRequest, LeaveRequestCreate, LeaveRequestStatusUpdate, LeaveRequestUpdate,
@@ -20,7 +19,8 @@ use crate::model::LeaveRequest;
 const ENTITY: &str = "Leave Request";
 
 struct AllLeaveRow {
-    employee_name: Option<String>,
+    employee_unid: Uuid,
+    employee_name: String,
     date_from: NaiveDate,
     date_to: NaiveDate,
     first_day_half: bool,
@@ -415,20 +415,23 @@ pub async fn get_all_leave(
     let leave_requests = sqlx::query_as!(
         AllLeaveRow,
         r#"
-            SELECT 
-                CONCAT(e.first_name, ' ', e.last_name) AS employee_name, 
-                lr.date_from, 
-                lr.date_to, 
-                lr.first_day_half, 
+            SELECT
+                e.unid AS employee_unid,
+                e.first_name || ' ' || e.last_name AS "employee_name!",
+                lr.date_from,
+                lr.date_to,
+                lr.first_day_half,
                 lr.last_day_half,
                 lt.colour
             FROM leave_requests lr
             JOIN employees e ON lr.employee_unid = e.unid
             JOIN leave_types lt ON lr.leave_type_id = lt.id
             WHERE lr.leave_status = 'Accepted'
-            AND lr.date_from <= $2
-            AND lr.date_to >= $1
-            ORDER BY e.last_name, e.first_name, lr.date_from DESC
+              AND e.deleted_at IS NULL
+              AND lr.date_from <= $2
+              AND lr.date_to >= $1
+            -- e.unid separates people with the same name and keeps each person's rows together.
+            ORDER BY e.last_name, e.first_name, e.unid, lr.date_from DESC
             "#,
         all_leave_request.date_from,
         all_leave_request.date_to
@@ -436,12 +439,18 @@ pub async fn get_all_leave(
     .fetch_all(&ctx.pool)
     .await?;
 
-    let mut employee_map: HashMap<String, Vec<AllLeaveInnerResponse>> = HashMap::new();
-
+    let mut responses: Vec<AllLeaveResponse> = Vec::new();
+    // Rows arrive sorted by employee, so a new id means a new person.
     for row in leave_requests {
-        if let Some(employee_name) = row.employee_name {
-            let entry = employee_map.entry(employee_name).or_default();
-            entry.push(AllLeaveInnerResponse {
+        if responses.last().map(|group| group.employee_unid) != Some(row.employee_unid) {
+            responses.push(AllLeaveResponse {
+                employee_unid: row.employee_unid,
+                employee_name: row.employee_name,
+                leaves: Vec::new(),
+            });
+        }
+        if let Some(group) = responses.last_mut() {
+            group.leaves.push(AllLeaveInnerResponse {
                 date_from: row.date_from,
                 date_to: row.date_to,
                 first_day_half: row.first_day_half,
@@ -450,16 +459,7 @@ pub async fn get_all_leave(
             });
         }
     }
-
-    let all_leave_responses: Vec<AllLeaveResponse> = employee_map
-        .into_iter()
-        .map(|(employee_name, leaves)| AllLeaveResponse {
-            employee_name,
-            leaves,
-        })
-        .collect();
-
-    Ok(all_leave_responses)
+    Ok(responses)
 }
 
 pub async fn get_email_details(

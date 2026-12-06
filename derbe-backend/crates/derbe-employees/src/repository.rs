@@ -4,7 +4,7 @@ use sqlx::PgConnection;
 use uuid::Uuid;
 
 use crate::dto::request::{EmployeeCreate, EmployeeUpdate};
-use crate::dto::response::{EmployeeDetailsResponse, EmployeeProfileResponse, EmployeeResponse};
+use crate::dto::response::{EmployeeProfileResponse, EmployeeResponse};
 
 use crate::model::EmploymentType;
 use derbe_core::model::{EmployeeAccess, EmployeeRole};
@@ -265,36 +265,6 @@ pub async fn ensure_not_referenced(unid: Uuid, ctx: &AppState) -> Result<(), App
     } else {
         Ok(())
     }
-}
-
-pub async fn get_employee_details_table(
-    ctx: &AppState,
-) -> Result<Vec<EmployeeDetailsResponse>, AppError> {
-    Ok(sqlx::query_as!(
-        EmployeeDetailsResponse,
-        r#"
-            SELECT
-                e.unid AS "employee_unid",
-                CONCAT(e.first_name, ' ', e.last_name) AS "name!: std::string::String",
-                e.job_title,
-                d.name AS "division!: std::string::String",
-                e.employment_type AS "employment_type!: std::string::String",
-                l.name AS "location!: std::string::String",
-                m.first_name || ' ' || m.last_name AS "manager?",
-                e.email AS "email!: std::string::String"
-            FROM
-                employees e
-            JOIN
-                divisions d ON e.division_id = d.id
-            JOIN
-                locations l ON e.location_id = l.id
-            LEFT JOIN
-                employees m ON e.manager_unid = m.unid
-            ORDER BY e.last_name, e.first_name
-            "#
-    )
-    .fetch_all(&ctx.pool)
-    .await?)
 }
 
 /// Points the employee at a new picture (or none), returning the one it replaces.

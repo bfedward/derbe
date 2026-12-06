@@ -44,10 +44,6 @@ pub fn router() -> Router<AppState> {
             get(media_handlers::get_profile_picture),
         )
         .route(
-            "/employees/detailsTable",
-            get(employee_handlers::get_employee_details_table),
-        )
-        .route(
             "/leaveTypes",
             get(leave_type_handlers::list_leave_types).post(leave_type_handlers::create_leave_type),
         )

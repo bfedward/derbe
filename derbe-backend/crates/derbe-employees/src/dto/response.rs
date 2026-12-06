@@ -24,19 +24,6 @@ pub struct EmployeeResponse {
     pub profile_picture_id: Option<Uuid>,
 }
 
-#[derive(Serialize, Deserialize, TS)]
-#[ts(export)]
-pub struct EmployeeDetailsResponse {
-    pub employee_unid: String,
-    pub name: String,
-    pub job_title: String,
-    pub division: String,
-    pub employment_type: String,
-    pub location: String,
-    pub manager: Option<String>,
-    pub email: String,
-}
-
 /// The logged-in employee's own profile, with names instead of ids.
 #[derive(Serialize, TS)]
 #[ts(export)]

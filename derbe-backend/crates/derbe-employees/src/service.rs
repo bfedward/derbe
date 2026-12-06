@@ -9,7 +9,7 @@ use uuid::Uuid;
 use crate::dto::response::EmployeeProfileResponse;
 use crate::dto::{
     request::{EmployeeCreate, EmployeeUpdate},
-    response::{EmployeeDetailsResponse, EmployeeResponse},
+    response::EmployeeResponse,
 };
 
 use crate::repository;
@@ -128,12 +128,6 @@ pub fn validate_update_rules(unid: Uuid, dto: &EmployeeUpdate) -> Result<(), App
         ));
     }
     Ok(())
-}
-
-pub async fn get_employee_details_table(
-    ctx: &AppState,
-) -> Result<Vec<EmployeeDetailsResponse>, AppError> {
-    repository::get_employee_details_table(ctx).await
 }
 
 /// Emails the employee a link to set a new password. Their current password keeps working until they do.
