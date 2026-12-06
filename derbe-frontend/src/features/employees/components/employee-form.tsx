@@ -168,7 +168,6 @@ function EmployeeFormFields({
     },
     onSuccess: async (saved) => {
       await queryClient.invalidateQueries({ queryKey: derbeKeys.employees() });
-      await queryClient.invalidateQueries({ queryKey: derbeKeys.employeeDetails() });
       const message = isEditing
         ? `${saved.first_name} ${saved.last_name} has been updated.`
         : `${saved.first_name} ${saved.last_name} has been created. An invitation has been sent to ${saved.email}.`;

@@ -3,7 +3,6 @@ import type { AllLeaveRequest } from "@/bindings/AllLeaveRequest";
 import type { AllLeaveResponse } from "@/bindings/AllLeaveResponse";
 import type { DivisionResponse } from "@/bindings/DivisionResponse";
 import type { EmployeeCreate } from "@/bindings/EmployeeCreate";
-import type { EmployeeDetailsResponse } from "@/bindings/EmployeeDetailsResponse";
 import type { EmployeeProfileResponse } from "@/bindings/EmployeeProfileResponse";
 import type { EmployeeResponse } from "@/bindings/EmployeeResponse";
 import type { EmployeeUpdate } from "@/bindings/EmployeeUpdate";
@@ -45,7 +44,6 @@ const API_PATHS = {
   me: "/me",
   divisions: "/divisions",
   employees: "/employees",
-  employeeDetails: "/employees/detailsTable",
   leaveRequests: "/leaveRequests",
   myLeave: "/myLeave",
   teamLeave: "/teamLeave",
@@ -183,10 +181,6 @@ export function getEmployees(signal?: AbortSignal) {
   return request<EmployeeResponse[]>(API_PATHS.employees, { signal });
 }
 
-export function getEmployeeDetails(signal?: AbortSignal) {
-  return request<EmployeeDetailsResponse[]>(API_PATHS.employeeDetails, { signal });
-}
-
 export function getEmployee(employee_unid: string, signal?: AbortSignal) {
   return request<EmployeeResponse>(`${API_PATHS.employees}/${employee_unid}`, { signal });
 }
@@ -315,12 +309,6 @@ export const employeeQueryOptions = (employee_unid: string | undefined) =>
       employee_unid === undefined
         ? skipToken
         : ({ signal }) => getEmployee(employee_unid, signal),
-  });
-
-export const employeeDetailsQueryOptions = () =>
-  queryOptions({
-    queryKey: derbeKeys.employeeDetails(),
-    queryFn: ({ signal }) => getEmployeeDetails(signal),
   });
 
 export const divisionsQueryOptions = () =>

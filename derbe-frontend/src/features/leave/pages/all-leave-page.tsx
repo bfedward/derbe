@@ -77,7 +77,7 @@ export function AllLeavePage() {
               </div>
               {query.data.map((employee) => (
                 <div
-                  key={employee.employee_name}
+                  key={employee.employee_unid}
                   className="grid border-b last:border-b-0"
                   style={{
                     gridTemplateColumns: `12rem repeat(${dayCount}, minmax(2rem, 1fr))`,
