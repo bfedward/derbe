@@ -1,0 +1,30 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        INSERT INTO agent_usage (employee_unid, day, messages)\n        VALUES ($1, $2, 1)\n        ON CONFLICT (employee_unid, day)\n        DO UPDATE SET messages = agent_usage.messages + 1\n        WHERE agent_usage.messages < $3\n        RETURNING messages\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "messages",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "agent_usage",
+            "name": "messages"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Date",
+        "Int4"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "5dc7ee9a889e22b629c989abef62c9da3179d7610a30fc5744ad8712b99eb59b"
+}

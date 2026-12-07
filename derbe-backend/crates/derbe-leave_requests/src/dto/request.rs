@@ -1,6 +1,7 @@
 use chrono::{DateTime, Datelike, Duration, NaiveDate, Utc, Weekday};
 use derbe_core::error::AppError;
-use serde::Deserialize;
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 use uuid::Uuid;
 
@@ -54,7 +55,8 @@ impl TryFrom<LeaveRequestCreateRaw> for LeaveRequestCreate {
     }
 }
 
-#[derive(Debug, Validate, Deserialize, Clone, TS)]
+#[derive(Debug, Validate, Serialize, Deserialize, Clone, TS, JsonSchema)]
+#[schemars(deny_unknown_fields)]
 #[ts(export)]
 pub struct LeaveRequestValues {
     pub date_from: NaiveDate,

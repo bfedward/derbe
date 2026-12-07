@@ -65,6 +65,12 @@ pub enum AppError {
 
     #[error("file storage failed: {0}")]
     Storage(#[from] object_store::Error),
+
+    #[error("{0}")]
+    TooManyRequests(&'static str),
+
+    #[error("The assistant is unavailable, please try again")]
+    AgentUnavailable,
 }
 
 impl AppError {
@@ -94,6 +100,7 @@ impl IntoResponse for AppError {
             | Self::HashFailure
             | Self::TokenFailure
             | Self::Storage(_) => StatusCode::INTERNAL_SERVER_ERROR,
+            Self::AgentUnavailable => StatusCode::SERVICE_UNAVAILABLE,
             Self::PayloadTooLarge(_) => StatusCode::PAYLOAD_TOO_LARGE,
             Self::UnsupportedMediaType(_) => StatusCode::UNSUPPORTED_MEDIA_TYPE,
             Self::Unauthorized(_) => StatusCode::UNAUTHORIZED,
@@ -109,6 +116,7 @@ impl IntoResponse for AppError {
             | Self::RequestValidationFailed(_)
             | Self::InvalidUuid(_) => StatusCode::BAD_REQUEST,
             Self::Forbidden => StatusCode::FORBIDDEN,
+            Self::TooManyRequests(_) => StatusCode::TOO_MANY_REQUESTS,
         };
 
         (status, Json(json!({ "error": self.to_string() }))).into_response()

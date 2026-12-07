@@ -236,7 +236,7 @@ pub async fn validate_update(dto: &LeaveRequestUpdate, ctx: &AppState) -> Result
 }
 
 /// The working days the request covers. A request must cover at least half a day.
-fn requested_days(values: &LeaveRequestValues) -> Result<f64, AppError> {
+pub fn requested_days(values: &LeaveRequestValues) -> Result<f64, AppError> {
     let days = values.working_days();
     if days <= 0.0 {
         return Err(AppError::ValidationFailed(

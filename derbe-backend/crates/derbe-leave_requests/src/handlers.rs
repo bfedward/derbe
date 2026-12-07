@@ -75,7 +75,7 @@ pub async fn get_leave_request(
     let names = service::get_names(id, &state).await?;
 
     // Only an undecided request can be decided or cancelled from this page.
-    let undecided = matches!(leave_request.leave_status, Pending | MoreInfoReq);
+    let undecided = leave_request.leave_status.is_undecided();
     let is_own = user.unid == target.unid;
     let can_decide = undecided && !is_own && authorize_approve(&user, &target).is_ok();
     let can_cancel = undecided && is_own;

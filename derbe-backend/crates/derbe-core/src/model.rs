@@ -58,6 +58,11 @@ pub enum LeaveStatus {
 }
 
 impl LeaveStatus {
+    /// Still waiting for a decision, so the app lets people decide or cancel it.
+    pub const fn is_undecided(self) -> bool {
+        matches!(self, Self::Pending | Self::MoreInfoReq)
+    }
+
     /// A decided request (`Rejected`) is final, and `Accepted` can only be cancelled.
     pub const fn can_become(self, next: Self) -> bool {
         use LeaveStatus::{Accepted, Cancelled, MoreInfoReq, Pending, Rejected};

@@ -241,6 +241,12 @@ After migrations run, sign in with either seeded local demo account:
 
 These accounts are for local development only.
 
+### Leave assistant (optional)
+
+The assistant (round button, bottom right) answers who is off and prepares a leave request or a cancellation for you to confirm. Admins and managers can also accept, reject or ask for more information on the requests waiting for them. It uses the [Claude Code](https://docs.claude.com/en/docs/claude-code) CLI. Install it and sign in once (`claude`) on the machine running the backend, or set `ANTHROPIC_API_KEY` in your shell. Without it, the rest of the app works and the assistant reports that it is unavailable.
+
+Each employee can send 30 messages a day. Usage and estimated cost are in the `agent_usage` table. With an API key, also set a spend limit in the Anthropic console.
+
 The backend API listens on:
 
 **http://127.0.0.1:8001**

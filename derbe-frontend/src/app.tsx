@@ -27,6 +27,7 @@ import {
 import { Separator } from "@/components/ui/separator";
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
+import { AssistantDock } from "@/features/agent/components/assistant-dock";
 import { ProtectedRoute } from "@/features/auth/components/protected-route";
 import { LoginPage } from "@/features/auth/pages/login-page";
 import { HomePage } from "@/features/dashboard/pages/home-page";
@@ -95,27 +96,30 @@ function Layout() {
 
   if (!currentUser) return null;
 
+  // A chat belongs to one account: a new one when another user signs in.
   return (
-    <SidebarProvider>
-      <AppSidebar user={currentUser} />
-      <SidebarInset>
-        <header className="flex h-14 shrink-0 items-center gap-2 border-b px-4">
-          <SidebarTrigger className="-ml-1" />
-          <Separator orientation="vertical" className="mr-2 h-4" />
-          <Breadcrumb className="flex-1">
-            <BreadcrumbList>
-              <BreadcrumbItem>
-                <BreadcrumbPage>{pageTitle}</BreadcrumbPage>
-              </BreadcrumbItem>
-            </BreadcrumbList>
-          </Breadcrumb>
-          <ThemeToggle />
-        </header>
-        <main className="flex min-w-0 flex-1 flex-col gap-4 p-4 md:p-6">
-          <Outlet />
-        </main>
-      </SidebarInset>
-    </SidebarProvider>
+    <AssistantDock key={currentUser.unid} user={currentUser}>
+      <SidebarProvider>
+        <AppSidebar user={currentUser} />
+        <SidebarInset>
+          <header className="flex h-14 shrink-0 items-center gap-2 border-b px-4">
+            <SidebarTrigger className="-ml-1" />
+            <Separator orientation="vertical" className="mr-2 h-4" />
+            <Breadcrumb className="flex-1">
+              <BreadcrumbList>
+                <BreadcrumbItem>
+                  <BreadcrumbPage>{pageTitle}</BreadcrumbPage>
+                </BreadcrumbItem>
+              </BreadcrumbList>
+            </Breadcrumb>
+            <ThemeToggle />
+          </header>
+          <main className="flex min-w-0 flex-1 flex-col gap-4 p-4 md:p-6">
+            <Outlet />
+          </main>
+        </SidebarInset>
+      </SidebarProvider>
+    </AssistantDock>
   );
 }
 

@@ -4,6 +4,22 @@ Internal development history for Derbe. Not user-facing.
 
 ## [Unreleased]
 
+- Added a first version of a leave assistant: a round button, bottom right, opens a resizable side panel (the page moves over, full screen on mobile) where an employee can say "next Friday off" and get a leave request to confirm, or ask to cancel one. New crate `derbe-agent`, one endpoint `POST /agent/messages`.
+  - The assistant never writes. The model gets no tools: the backend loads the leave types and the leave the signed in user may see, and asks for a JSON answer with an optional proposal. The confirm button sends it to the existing endpoints (`POST /leaveRequests`, `PUT /leaveRequests/{id}/status`), so every existing check applies.
+  - The employee and status are not part of a proposal, so the model cannot pick them. A proposal with an unknown leave type or no working day is dropped.
+  - Cancelling is limited to the user's own requests that are still undecided (Pending or More Info Required), checked by the server on the answer and again by the app on confirm, keeping the notes. `LeaveStatus::is_undecided` is now the single definition of "undecided".
+  - Everyone can ask who is off: the model gets the approved leave of the next 90 days (names and dates), the same data as All Leave. Names of colleagues therefore reach the model.
+  - Admins and managers can accept, reject or ask for more information. The model only gets the pending requests that `get_team_leave` returns for that role (a manager's direct reports, everyone for an admin), without the user's own. A decision on any other id is dropped, and the status endpoint checks the permission again on confirm. Notes are kept.
+  - The chat is reset when another account signs in on the same tab.
+  - Each proposal stays in the chat under its answer. Only the newest one can be confirmed.
+  - Open to the roles that may create leave (not Demo). Limits: 20 messages of 2000 characters, 2 model calls at once, 60 second timeout. Chat history is not stored.
+  - Each employee gets 30 messages a day (UTC) and one call at a time, otherwise 429. A message counts when the model is called, even if the call fails. New table `agent_usage` (migration 0014) also keeps tokens and estimated cost per employee per day. The one at a time rule is held in memory, so it applies per backend instance. A spend limit for the whole app is set in the Anthropic console.
+  - After migration 0014 has run on a database, a branch without that file will not start against it.
+  - The model runs through the `claude` CLI, which must be installed and signed in on the machine running the backend. It receives only `PATH`, `HOME`, `USER` and `ANTHROPIC_API_KEY`.
+  - **Not ready for production:** the Docker image has no `claude` CLI, so the endpoint returns 503 there.
+  - The JSON schema the model must answer in is derived from the Rust answer type (new dependency `schemars`), so the two cannot drift apart.
+  - `LeaveRequestValues` now also derives `Serialize` and `JsonSchema`, and `requested_days` is public so the assistant uses the same rule as create.
+
 - Deleted `derbe-frontend/src/bindings/CreatedEmployeeResponse.ts`. The backend no longer exports that type, and ts-rs never removes bindings it has stopped generating.
 
 - Fixed overlapping accepted leave only being detected in one case (SUGGESTIONS_W5 item 1). `ensure_no_accepted_leave_conflict` asked whether an accepted request sat entirely inside the new one (`date_from BETWEEN … AND date_to BETWEEN …`), so a request partly overlapping accepted leave, or sitting inside it, could still be accepted. It now uses the overlap check that My Leave and All Leave already use: `date_from <= $4 AND date_to >= $3`. Two half days on the same date also count as overlapping, which is still an open question.

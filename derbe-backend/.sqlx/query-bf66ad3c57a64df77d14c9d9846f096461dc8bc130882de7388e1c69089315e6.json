@@ -1,0 +1,18 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        UPDATE agent_usage\n        SET input_tokens = input_tokens + $3,\n            output_tokens = output_tokens + $4,\n            cost_usd = cost_usd + $5\n        WHERE employee_unid = $1 AND day = $2\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Date",
+        "Int8",
+        "Int8",
+        "Float8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "bf66ad3c57a64df77d14c9d9846f096461dc8bc130882de7388e1c69089315e6"
+}
