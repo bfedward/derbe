@@ -57,6 +57,7 @@ Settings > Environments > create `production` (optionally add yourself as requir
 | secret   | `POSTGRES_PASSWORD`     | long random string (`openssl rand -hex 32`)       |
 | secret   | `JWT_SECRET`            | long random string (`openssl rand -hex 48`)       |
 | secret   | `RESEND_API_KEY`        | content of `derbe-production`                     |
+| secret   | `CLAUDE_CODE_OAUTH_TOKEN` | optional, for the leave assistant (see step 6)   |
 | secret   | `S3_ACCESS_KEY`         | Object Storage access key (see step 5)                |
 | secret   | `S3_SECRET_KEY`         | Object Storage secret key (see step 5)    
 | variable | `SERVER_IP`             | server IPv4                                       |
@@ -96,6 +97,21 @@ aws s3 rm "s3://$BUCKET/test/hello.txt" --profile derbe-prod --endpoint-url "$EN
 ```
 
 **Replacing the keys** (if they leak, or for routine rotation): generate a new pair, update `S3_ACCESS_KEY` and `S3_SECRET_KEY` in GitHub, deploy, check uploads work, then delete the old pair in the Console. Deleting the old pair first would break uploads until the deploy finishes.
+
+### 6. Leave assistant (optional)
+
+The backend image contains the `claude` CLI, which signs in with a Claude subscription. There is no Anthropic API key and no per token bill.
+
+1. On your laptop, signed in to the subscription that will pay for it, run `claude setup-token`. It prints a long lived token.
+2. Add it as the `CLAUDE_CODE_OAUTH_TOKEN` secret of the `production` environment, then deploy.
+3. Open the assistant on the site and ask "who is off this week?". If it says it is unavailable, read the backend logs for `assistant model call failed`.
+
+Without the secret the rest of the app works and the assistant reports that it is unavailable.
+
+- The quota is shared with the owner of the subscription. When it runs out, the assistant is unavailable until it resets.
+- A subscription is meant for its owner. Check Anthropic's terms before opening the assistant to other people.
+- The token is a password: it only lives in GitHub secrets and in the server's `.env`. To replace it, run `claude setup-token` again, update the secret and deploy.
+- Each call starts a CLI process of a few hundred MB, and at most 2 run at once.
 
 ## Deploy
 

@@ -12,11 +12,12 @@ Internal development history for Derbe. Not user-facing.
   - Admins and managers can accept, reject or ask for more information. The model only gets the pending requests that `get_team_leave` returns for that role (a manager's direct reports, everyone for an admin), without the user's own. A decision on any other id is dropped, and the status endpoint checks the permission again on confirm. Notes are kept.
   - The chat is reset when another account signs in on the same tab.
   - Each proposal stays in the chat under its answer. Only the newest one can be confirmed.
-  - Open to the roles that may create leave (not Demo). Limits: 20 messages of 2000 characters, 2 model calls at once, 60 second timeout. Chat history is not stored.
-  - Each employee gets 30 messages a day (UTC) and one call at a time, otherwise 429. A message counts when the model is called, even if the call fails. New table `agent_usage` (migration 0014) also keeps tokens and estimated cost per employee per day. The one at a time rule is held in memory, so it applies per backend instance. A spend limit for the whole app is set in the Anthropic console.
+  - Open to the roles that may create leave (not Demo). Limits: 20 messages of 2000 characters, 2 model calls at once, 45 second timeout (nginx stops waiting at 60). Chat history is not stored.
+  - Each employee gets 30 messages a day (UTC) and one call at a time, otherwise 429. A message counts when the model is called, even if the call fails. New table `agent_usage` (migration 0014) also keeps tokens and estimated cost per employee per day. The one at a time rule is held in memory, so it applies per backend instance.
   - After migration 0014 has run on a database, a branch without that file will not start against it.
-  - The model runs through the `claude` CLI, which must be installed and signed in on the machine running the backend. It receives only `PATH`, `HOME`, `USER` and `ANTHROPIC_API_KEY`.
-  - **Not ready for production:** the Docker image has no `claude` CLI, so the endpoint returns 503 there.
+  - The model runs through the `claude` CLI, which must be installed and signed in on the machine running the backend. It receives only `PATH`, `HOME`, `USER` and `CLAUDE_CODE_OAUTH_TOKEN`, with telemetry and self update off. No API key is passed, so nothing is billed per token.
+  - In production the backend image installs a pinned `claude` CLI (the `derbe` user now has a home directory) and reads the optional `CLAUDE_CODE_OAUTH_TOKEN` secret. Setup and limits of a subscription token: step 6 of `DEPLOYMENT.md`.
+  - Every message sends the data again, so the model gets only the fields its rules use: one line per person in the calendar, at most 100 absences (the soonest, and it is told how far the list is complete), at most 50 requests to decide, and the newest 8000 characters of the chat.
   - The JSON schema the model must answer in is derived from the Rust answer type (new dependency `schemars`), so the two cannot drift apart.
   - `LeaveRequestValues` now also derives `Serialize` and `JsonSchema`, and `requested_days` is public so the assistant uses the same rule as create.
 

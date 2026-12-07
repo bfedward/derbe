@@ -243,9 +243,9 @@ These accounts are for local development only.
 
 ### Leave assistant (optional)
 
-The assistant (round button, bottom right) answers who is off and prepares a leave request or a cancellation for you to confirm. Admins and managers can also accept, reject or ask for more information on the requests waiting for them. It uses the [Claude Code](https://docs.claude.com/en/docs/claude-code) CLI. Install it and sign in once (`claude`) on the machine running the backend, or set `ANTHROPIC_API_KEY` in your shell. Without it, the rest of the app works and the assistant reports that it is unavailable.
+The assistant (round button, bottom right) answers who is off and prepares a leave request or a cancellation for you to confirm. Admins and managers can also accept, reject or ask for more information on the requests waiting for them. It uses the [Claude Code](https://docs.claude.com/en/docs/claude-code) CLI. Install it and sign in once (`claude`, with a Claude subscription) on the machine running the backend. The backend never passes an `ANTHROPIC_API_KEY` to it, so nothing is billed per token. For production, see [DEPLOYMENT.md](DEPLOYMENT.md). Without it, the rest of the app works and the assistant reports that it is unavailable.
 
-Each employee can send 30 messages a day. Usage and estimated cost are in the `agent_usage` table. With an API key, also set a spend limit in the Anthropic console.
+Each employee can send 30 messages a day. Usage is in the `agent_usage` table: its cost column is the CLI's estimate at API list price, not a bill.
 
 The backend API listens on:
 

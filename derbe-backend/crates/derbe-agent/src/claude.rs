@@ -10,9 +10,14 @@ use tokio::{io::AsyncWriteExt, process::Command};
 
 const BINARY: &str = "claude";
 const MODEL: &str = "sonnet";
-const TIMEOUT: Duration = Duration::from_secs(60);
+/// Below the proxy's 60 seconds, so a slow call ends with our error and not a gateway one.
+const TIMEOUT: Duration = Duration::from_secs(45);
 /// The only variables the CLI receives. Database, JWT and storage secrets stay out.
-const FORWARDED_ENV: [&str; 4] = ["PATH", "HOME", "USER", "ANTHROPIC_API_KEY"];
+/// It signs in with a Claude subscription: the local login, or the token from
+/// `claude setup-token`. An API key is left out on purpose, so no call is billed per token.
+const FORWARDED_ENV: [&str; 4] = ["PATH", "HOME", "USER", "CLAUDE_CODE_OAUTH_TOKEN"];
+/// No telemetry, error reports or self update.
+const QUIET_CLI_ENV: (&str, &str) = ("CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC", "1");
 
 #[derive(Deserialize)]
 struct CliOutput<T> {
@@ -88,6 +93,7 @@ async fn run(system_prompt: &str, schema: &str, prompt: &str) -> Result<Vec<u8>,
         .arg("--no-session-persistence")
         .env_clear()
         .envs(forwarded)
+        .env(QUIET_CLI_ENV.0, QUIET_CLI_ENV.1)
         // Outside the repository, so no project instructions are picked up.
         .current_dir(std::env::temp_dir())
         .stdin(Stdio::piped())
@@ -148,7 +154,7 @@ fn unavailable(cause: &str) -> AppError {
 
 #[cfg(test)]
 mod tests {
-    use super::{ModelUsage, parse};
+    use super::{FORWARDED_ENV, ModelUsage, parse};
     use crate::dto::AgentChatResponse;
 
     #[test]
@@ -172,6 +178,15 @@ mod tests {
             cost_usd: 0.5,
         };
         assert_eq!(usage, expected);
+    }
+
+    #[test]
+    fn never_hands_an_api_key_to_the_cli() {
+        assert!(
+            FORWARDED_ENV
+                .iter()
+                .all(|name| !name.starts_with("ANTHROPIC_"))
+        );
     }
 
     #[test]

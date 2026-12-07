@@ -16,7 +16,7 @@ use uuid::Uuid;
 
 use crate::{
     claude,
-    context::{Absence, ModelContext},
+    context::{self, Absences, LeaveType, ModelContext, PendingDecision},
     dto::{AgentChatRequest, AgentChatResponse, AgentProposal, MAX_MESSAGE_CHARS},
     in_flight::EmployeeTurn,
     usage,
@@ -27,7 +27,7 @@ const SYSTEM_PROMPT: &str = include_str!("system-prompt.md");
 const LEAVE_HISTORY_DAYS: Days = Days::new(365);
 /// How far ahead the assistant can see the company calendar.
 const ABSENCE_WINDOW_DAYS: Days = Days::new(90);
-/// Model calls allowed at once, to bound processes and cost.
+/// Model calls allowed at once, to bound processes and quota use.
 const MAX_CONCURRENT_CALLS: usize = 2;
 const INVALID_PROPOSAL_REPLY: &str =
     "I could not prepare that. Tell me the leave type and the dates, or which request you mean.";
@@ -63,33 +63,36 @@ pub async fn reply(
         state,
     )
     .await?;
-    let absences_until = today + ABSENCE_WINDOW_DAYS;
+    let window_end = today + ABSENCE_WINDOW_DAYS;
     let calendar = derbe_leave_requests::service::get_all_leave(
         AllLeaveRequest {
             date_from: today,
-            date_to: absences_until,
+            date_to: window_end,
         },
         state,
     )
     .await?;
     let pending_decisions = pending_decisions(user, state).await?;
 
+    let absences = Absences::soonest(&calendar, window_end);
+    let (listed_decisions, pending_decisions_not_shown) = PendingDecision::list(&pending_decisions);
     let context = ModelContext {
         today,
         weekday: today.weekday().to_string(),
-        leave_types: &leave_types,
+        leave_types: LeaveType::list(&leave_types),
         my_leave: &my_leave,
-        absences: Absence::list(&calendar),
-        absences_until,
-        pending_decisions: &pending_decisions,
-        conversation: &input.messages,
+        absences: absences.lines,
+        absences_until: absences.complete_until,
+        pending_decisions: listed_decisions,
+        pending_decisions_not_shown,
+        conversation: context::recent(&input.messages),
     };
     let prompt = serde_json::to_string(&context).map_err(|error| {
         tracing::error!(%error, "could not serialise the assistant context");
         AppError::AgentUnavailable
     })?;
 
-    // Counted just before the call: from here on it may cost money, whatever the outcome.
+    // Counted just before the call: from here on it may use quota, whatever the outcome.
     if !usage::take_message(user.unid, today, state).await? {
         return Err(AppError::TooManyRequests(DAILY_LIMIT_MESSAGE));
     }
