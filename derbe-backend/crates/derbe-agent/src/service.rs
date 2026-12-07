@@ -85,6 +85,7 @@ pub async fn reply(
         absences_until: absences.complete_until,
         pending_decisions: listed_decisions,
         pending_decisions_not_shown,
+        attached_files: &input.attached_files,
         conversation: context::recent(&input.messages),
     };
     let prompt = serde_json::to_string(&context).map_err(|error| {

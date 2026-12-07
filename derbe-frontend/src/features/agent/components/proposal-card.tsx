@@ -57,6 +57,9 @@ interface ProposalCardProps {
   isLatest: boolean;
   isPending: boolean;
   error: Error | null;
+  /** Files waiting in the chat: a new request takes them. */
+  fileNames: string[];
+  failedUploads: string[];
   onConfirm: () => void;
   onNavigate: () => void;
 }
@@ -88,6 +91,9 @@ function CreateCard(props: CardOf<Extract<AgentProposal, { action: "create" }>>)
       dateTo={date_to}
       days={leaveDuration(date_from, date_to, halfDaySelection(proposal.values))}
       notes={proposal.notes}
+      attaching={
+        props.isLatest && props.savedRequestId === null ? props.fileNames : undefined
+      }
     />
   );
 }
@@ -130,6 +136,7 @@ type CardShellProps = ProposalCardProps & {
   days: number;
   notes: string | null;
   blockedReason?: string;
+  attaching?: string[];
 };
 
 function CardShell({
@@ -146,6 +153,8 @@ function CardShell({
   days,
   notes,
   blockedReason,
+  attaching,
+  failedUploads,
 }: CardShellProps) {
   const copy = COPY[proposal.action === "decide" ? proposal.decision : proposal.action];
   const note = (text: string): ReactNode => (
@@ -185,6 +194,19 @@ function CardShell({
           {days === 1 ? "day" : "days"})
         </p>
         {notes && <p className="text-muted-foreground">{notes}</p>}
+        {attaching && attaching.length > 0 && (
+          <p className="wrap-break-word text-muted-foreground">
+            Attaching: {attaching.join(", ")}
+          </p>
+        )}
+        {failedUploads.length > 0 && (
+          <div role="alert" className="text-destructive">
+            {failedUploads.map((failure) => (
+              <p key={failure}>{failure}</p>
+            ))}
+            <p>You can add it from the request page.</p>
+          </div>
+        )}
         {error && (
           <p role="alert" className="text-destructive">
             {error.message}

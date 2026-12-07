@@ -4,4 +4,9 @@ import type { AgentMessage } from "./AgentMessage";
 /**
  * The conversation so far, newest message last. The server keeps no chat history.
  */
-export type AgentChatRequest = { messages: Array<AgentMessage>, };
+export type AgentChatRequest = { messages: Array<AgentMessage>, 
+/**
+ * Names of the files waiting in the chat. The files themselves are uploaded
+ * to the request once the user confirms it, and never reach the model.
+ */
+attached_files: Array<string>, };

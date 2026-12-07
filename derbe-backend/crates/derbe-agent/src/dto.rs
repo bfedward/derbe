@@ -6,6 +6,9 @@ use validator::{Validate, ValidationError};
 
 const MAX_MESSAGES: u64 = 20;
 pub(crate) const MAX_MESSAGE_CHARS: u64 = 2_000;
+/// Same as the files one leave request can hold.
+const MAX_ATTACHED_FILES: u64 = 5;
+const MAX_FILE_NAME_CHARS: usize = 255;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "lowercase")]
@@ -33,6 +36,25 @@ pub struct AgentChatRequest {
         nested
     )]
     pub messages: Vec<AgentMessage>,
+    /// Names of the files waiting in the chat. The files themselves are uploaded
+    /// to the request once the user confirms it, and never reach the model.
+    #[serde(default)]
+    #[validate(
+        length(max = MAX_ATTACHED_FILES),
+        custom(function = file_names_are_short)
+    )]
+    pub attached_files: Vec<String>,
+}
+
+fn file_names_are_short(names: &[String]) -> Result<(), ValidationError> {
+    if names
+        .iter()
+        .all(|name| name.chars().count() <= MAX_FILE_NAME_CHARS)
+    {
+        Ok(())
+    } else {
+        Err(ValidationError::new("file_name_too_long"))
+    }
 }
 
 fn ends_with_user_message(messages: &[AgentMessage]) -> Result<(), ValidationError> {

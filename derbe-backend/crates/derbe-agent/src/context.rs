@@ -34,6 +34,7 @@ pub struct ModelContext<'a> {
     /// Empty for users who decide nothing.
     pub pending_decisions: Vec<PendingDecision<'a>>,
     pub pending_decisions_not_shown: usize,
+    pub attached_files: &'a [String],
     pub conversation: &'a [AgentMessage],
 }
 

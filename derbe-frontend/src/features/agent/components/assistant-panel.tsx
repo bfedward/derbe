@@ -3,6 +3,7 @@ import { PlusIcon, XIcon } from "lucide-react";
 import { type CSSProperties, Fragment, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import type { useDockWidth } from "../use-dock-width";
+import { useFileDrop } from "../use-file-drop";
 import type { useLeaveAssistant } from "../use-leave-assistant";
 import { AssistantAvatar } from "./assistant-avatar";
 import { AssistantComposer } from "./assistant-composer";
@@ -57,6 +58,7 @@ export function AssistantPanel({
   onNavigate,
 }: AssistantPanelProps) {
   const conversationRef = useRef<HTMLDivElement>(null);
+  const drop = useFileDrop(assistant.attachments.add);
   const starters = canDecide ? [DECIDER_STARTER, ...STARTERS] : STARTERS;
 
   function send(text?: string) {
@@ -69,7 +71,13 @@ export function AssistantPanel({
       aria-label="Derbe Assistant"
       className="fixed inset-y-0 right-0 z-50 flex w-full animate-dock-in flex-col border-l bg-background shadow-2xl motion-reduce:animate-none lg:max-w-(--assistant-width)"
       style={style}
+      {...drop.handlers}
     >
+      {drop.isOver && (
+        <div className="pointer-events-none absolute inset-2 z-10 flex items-center justify-center rounded-xl border-2 border-dashed border-primary bg-background/90 text-sm font-medium">
+          Drop files to attach to your request
+        </div>
+      )}
       <DockResizeHandle width={dock.width} onResize={dock.resize} onClose={onClose} />
       <header className="flex shrink-0 items-center gap-3 border-b px-4 py-3">
         <AssistantAvatar size="compact" />
@@ -156,8 +164,15 @@ export function AssistantPanel({
                   savedRequestId={turn.savedRequestId}
                   isLatest={index === assistant.turns.length - 1}
                   {...assistant.submission.stateOf(index)}
+                  fileNames={assistant.attachments.files.map(({ file }) => file.name)}
+                  failedUploads={turn.failedUploads}
                   onConfirm={() =>
-                    turn.proposal && assistant.submission.confirm(index, turn.proposal)
+                    turn.proposal &&
+                    assistant.submission.confirm(
+                      index,
+                      turn.proposal,
+                      assistant.attachments.files,
+                    )
                   }
                   onNavigate={onNavigate}
                 />
@@ -177,6 +192,7 @@ export function AssistantPanel({
         <AssistantComposer
           value={assistant.draft}
           canSend={assistant.canSend}
+          attachments={assistant.attachments}
           onChange={assistant.setDraft}
           onSend={send}
         />

@@ -1,6 +1,7 @@
 import { type QueryClient, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRef } from "react";
 import {
+  addLeaveAttachment,
   createLeaveRequest,
   leaveRequestQueryOptions,
   updateLeaveRequestStatus,
@@ -8,6 +9,7 @@ import {
 import type { AgentProposal } from "@/bindings/AgentProposal";
 import { derbeKeys } from "@/query-keys";
 import { blockedReason, type StatusProposal, targetStatus } from "./status-change";
+import type { StagedFile } from "./use-staged-files";
 
 async function changeStatus(queryClient: QueryClient, proposal: StatusProposal) {
   const id = proposal.leave_request_id;
@@ -25,9 +27,35 @@ async function changeStatus(queryClient: QueryClient, proposal: StatusProposal) 
   });
 }
 
+/**
+ * Files can only be attached to a request that exists. A failed upload does not undo
+ * the request, so it is reported instead of thrown.
+ */
+async function attach(requestId: number, files: StagedFile[]) {
+  const failed: string[] = [];
+  for (const { file } of files) {
+    try {
+      await addLeaveAttachment(requestId, file);
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : "Upload failed.";
+      failed.push(`"${file.name}" was not attached: ${reason}`);
+    }
+  }
+  return failed;
+}
+
 interface Confirmation {
   index: number;
   proposal: AgentProposal;
+  /** Attached to a new request only. */
+  files: StagedFile[];
+}
+
+export interface Saved {
+  index: number;
+  requestId: number;
+  sentFileIds: string[];
+  failedUploads: string[];
 }
 
 /**
@@ -38,25 +66,34 @@ interface Confirmation {
  */
 export function useProposalSubmission(
   employeeUnid: string,
-  onSaved: (index: number, requestId: number) => void,
+  onSaved: (saved: Saved) => void,
 ) {
   const queryClient = useQueryClient();
   // `isPending` only updates on a later tick, too late to stop a double click.
   const sending = useRef(false);
   const mutation = useMutation({
-    mutationFn: ({ proposal }: Confirmation) => {
-      if (proposal.action !== "create") return changeStatus(queryClient, proposal);
+    mutationFn: async ({ proposal, files }: Confirmation) => {
+      if (proposal.action !== "create") {
+        const changed = await changeStatus(queryClient, proposal);
+        return { id: changed.id, sentFileIds: [], failedUploads: [] };
+      }
       const { action: _, ...request } = proposal;
-      return createLeaveRequest({
+      const created = await createLeaveRequest({
         ...request,
         employee_unid: employeeUnid,
         leave_status: "Pending",
         date_requested: new Date().toISOString(),
         date_finalised: null,
       });
+      return {
+        id: created.id,
+        sentFileIds: files.map(({ id }) => id),
+        failedUploads: await attach(created.id, files),
+      };
     },
     onSuccess: async (saved, { index }) => {
-      onSaved(index, saved.id);
+      const { id: requestId, sentFileIds, failedUploads } = saved;
+      onSaved({ index, requestId, sentFileIds, failedUploads });
       await queryClient.invalidateQueries({
         queryKey: derbeKeys.leaveRequest(saved.id),
       });
@@ -69,10 +106,10 @@ export function useProposalSubmission(
     },
   });
 
-  function confirm(index: number, proposal: AgentProposal) {
+  function confirm(index: number, proposal: AgentProposal, files: StagedFile[]) {
     if (sending.current) return;
     sending.current = true;
-    mutation.mutate({ index, proposal });
+    mutation.mutate({ index, proposal, files });
   }
 
   return {
