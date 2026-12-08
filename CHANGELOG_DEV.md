@@ -4,6 +4,8 @@ Internal development history for Derbe. Not user-facing.
 
 ## [Unreleased]
 
+- Fixed `pnpm dev` compiling while PostgreSQL was still starting up, which failed every `sqlx` query macro. `wait-on tcp:5432` only checked that the port was open. The new `dev:db-ready` script waits until `sqlx migrate info` can query the database.
+
 - The assistant takes attachments: a paperclip in the message box, or drag and drop anywhere on the panel. Confirming a new request uploads them through the existing attachment endpoint; a failed upload keeps the request and is shown on the card. The model gets only the file names (`attached_files`), never the content.
 - Added a first version of a leave assistant: a round button, bottom right, opens a resizable side panel (the page moves over, full screen on mobile) where an employee can say "next Friday off" and get a leave request to confirm, or ask to cancel one. New crate `derbe-agent`, one endpoint `POST /agent/messages`.
   - The assistant never writes. The model gets no tools: the backend loads the leave types and the leave the signed in user may see, and asks for a JSON answer with an optional proposal. The confirm button sends it to the existing endpoints (`POST /leaveRequests`, `PUT /leaveRequests/{id}/status`), so every existing check applies.
