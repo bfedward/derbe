@@ -18,22 +18,15 @@ RUN cargo build --release --bin derbe-backend
 
 FROM debian:bookworm-slim AS runtime
 WORKDIR /app
-# The leave assistant runs the `claude` CLI. Pinned, so a rebuild gives the same one.
-ARG CLAUDE_CLI_VERSION=2.1.337
 
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends ca-certificates curl wget \
+    && apt-get install -y --no-install-recommends ca-certificates wget \
     && rm -rf /var/lib/apt/lists/* \
-    && useradd --system --create-home --uid 10001 derbe
+    && useradd --system --no-create-home --uid 10001 derbe
 
 COPY --from=builder /app/target/release/derbe-backend /usr/local/bin/derbe-backend
 
 USER derbe
-# Installs into the user's home. Downloaded to a file first, so a failed download fails the build.
-RUN curl -fsSL https://claude.ai/install.sh -o /tmp/install-claude.sh \
-    && bash /tmp/install-claude.sh "$CLAUDE_CLI_VERSION" \
-    && rm /tmp/install-claude.sh
-ENV PATH="/home/derbe/.local/bin:${PATH}"
 ENV RUST_LOG=info
 EXPOSE 8001
 CMD ["derbe-backend"]

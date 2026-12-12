@@ -57,9 +57,9 @@ Settings > Environments > create `production` (optionally add yourself as requir
 | secret   | `POSTGRES_PASSWORD`     | long random string (`openssl rand -hex 32`)       |
 | secret   | `JWT_SECRET`            | long random string (`openssl rand -hex 48`)       |
 | secret   | `RESEND_API_KEY`        | content of `derbe-production`                     |
-| secret   | `CLAUDE_CODE_OAUTH_TOKEN` | optional, for the leave assistant (see step 6)   |
-| secret   | `S3_ACCESS_KEY`         | Object Storage access key (see step 5)                |
-| secret   | `S3_SECRET_KEY`         | Object Storage secret key (see step 5)    
+| secret   | `ANTHROPIC_API_KEY`     | optional, for the leave assistant (see step 6)    |
+| secret   | `S3_ACCESS_KEY`         | Object Storage access key (see step 5)            |
+| secret   | `S3_SECRET_KEY`         | Object Storage secret key (see step 5)            |
 | variable | `SERVER_IP`             | server IPv4                                       |
 | variable | `PROD_DOCKER_REPOSITORY`| Docker Hub repository name, e.g. `derbe`          |
 | variable | `DERBE_DOMAIN`          | e.g. `derbe.example.com`                          |
@@ -100,18 +100,9 @@ aws s3 rm "s3://$BUCKET/test/hello.txt" --profile derbe-prod --endpoint-url "$EN
 
 ### 6. Leave assistant (optional)
 
-The backend image contains the `claude` CLI, which signs in with a Claude subscription. There is no Anthropic API key and no per token bill.
+In the Claude Console, in the Derbe organisation, add credit, then create a `Derbe production` workspace with a spend limit. Create a service account API key in that workspace and add it as the `ANTHROPIC_API_KEY` secret of the `production` environment, then deploy. Development uses a personal key from a separate workspace with its own limit.
 
-1. On your laptop, signed in to the subscription that will pay for it, run `claude setup-token`. It prints a long lived token.
-2. Add it as the `CLAUDE_CODE_OAUTH_TOKEN` secret of the `production` environment, then deploy.
-3. Open the assistant on the site and ask "who is off this week?". If it says it is unavailable, read the backend logs for `assistant model call failed`.
-
-Without the secret the rest of the app works and the assistant reports that it is unavailable.
-
-- The quota is shared with the owner of the subscription. When it runs out, the assistant is unavailable until it resets.
-- A subscription is meant for its owner. Check Anthropic's terms before opening the assistant to other people.
-- The token is a password: it only lives in GitHub secrets and in the server's `.env`. To replace it, run `claude setup-token` again, update the secret and deploy.
-- Each call starts a CLI process of a few hundred MB, and at most 2 run at once.
+Without the secret, the assistant answers "unavailable" and the rest of the app works. Calls are billed to the Console organisation under Anthropic's Commercial Terms. Each employee can send 30 messages a day (`agent_usage`), and the cost is on the Console's usage page. If the key leaks, disable it in the Console, create a new one, update the secret and deploy.
 
 ## Deploy
 

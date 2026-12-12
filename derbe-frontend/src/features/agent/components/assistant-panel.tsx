@@ -83,8 +83,8 @@ export function AssistantPanel({
         <AssistantAvatar size="compact" />
         <div className="min-w-0 flex-1">
           <h2 className="text-sm font-semibold">Derbe Assistant</h2>
-          <p className="truncate text-xs text-muted-foreground">
-            Time off and your leave
+          <p className="text-xs text-muted-foreground">
+            AI assistant. It can make mistakes.
           </p>
         </div>
         <Button

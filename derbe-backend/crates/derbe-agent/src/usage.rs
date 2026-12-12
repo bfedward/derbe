@@ -39,15 +39,13 @@ pub async fn record(employee_unid: Uuid, day: NaiveDate, usage: ModelUsage, stat
         r#"
         UPDATE agent_usage
         SET input_tokens = input_tokens + $3,
-            output_tokens = output_tokens + $4,
-            cost_usd = cost_usd + $5
+            output_tokens = output_tokens + $4
         WHERE employee_unid = $1 AND day = $2
         "#,
         employee_unid,
         day,
         usage.input_tokens,
-        usage.output_tokens,
-        usage.cost_usd
+        usage.output_tokens
     )
     .execute(&state.pool)
     .await;

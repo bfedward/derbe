@@ -858,6 +858,7 @@ dependencies = [
  "derbe-core",
  "derbe-leave_requests",
  "derbe-leave_types",
+ "reqwest",
  "schemars 1.2.3",
  "serde",
  "serde_json",

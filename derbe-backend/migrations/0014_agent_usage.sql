@@ -5,6 +5,5 @@ CREATE TABLE public.agent_usage (
     messages integer NOT NULL,
     input_tokens bigint NOT NULL DEFAULT 0,
     output_tokens bigint NOT NULL DEFAULT 0,
-    cost_usd double precision NOT NULL DEFAULT 0,
     PRIMARY KEY (employee_unid, day)
 );

@@ -1,50 +1,87 @@
-//! One model call through the `claude` CLI, with no tools. It knows nothing about leave:
-//! the caller picks the instructions and the answer type.
+//! One call to the Claude API, with no tools. It knows nothing about leave: the caller
+//! picks the instructions and the answer type.
+//!
+//! It uses an API key from the Claude Console, under Anthropic's Commercial Terms, so every
+//! call is billed to Derbe's own account. Never a Claude subscription login: a subscription
+//! may not answer requests on behalf of other people.
 
-use std::{process::Stdio, time::Duration};
+use std::{sync::LazyLock, time::Duration};
 
 use derbe_core::error::AppError;
 use schemars::{JsonSchema, generate::SchemaSettings};
 use serde::{Deserialize, de::DeserializeOwned};
-use tokio::{io::AsyncWriteExt, process::Command};
+use serde_json::{Value, json};
 
-const BINARY: &str = "claude";
-const MODEL: &str = "sonnet";
+const API_URL: &str = "https://api.anthropic.com/v1/messages";
+const API_VERSION: &str = "2026-10-21";
+const MODEL: &str = "claude-sonnet-5-5";
+/// Room for the longest reply the app accepts back (2,000 characters) and a proposal.
+const MAX_TOKENS: u32 = 2_048;
 /// Below the proxy's 60 seconds, so a slow call ends with our error and not a gateway one.
 const TIMEOUT: Duration = Duration::from_secs(45);
-/// The only variables the CLI receives. Database, JWT and storage secrets stay out.
-/// It signs in with a Claude subscription: the local login, or the token from
-/// `claude setup-token`. An API key is left out on purpose, so no call is billed per token.
-const FORWARDED_ENV: [&str; 4] = ["PATH", "HOME", "USER", "CLAUDE_CODE_OAUTH_TOKEN"];
-/// No telemetry, error reports or self update.
-const QUIET_CLI_ENV: (&str, &str) = ("CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC", "1");
+/// Missing or empty turns the assistant off.
+const API_KEY_VAR: &str = "ANTHROPIC_API_KEY";
+/// The string formats the API accepts in a schema. schemars adds others, such as `int32`.
+const SUPPORTED_FORMATS: [&str; 10] = [
+    "date-time",
+    "time",
+    "date",
+    "duration",
+    "email",
+    "hostname",
+    "uri",
+    "ipv4",
+    "ipv6",
+    "uuid",
+];
+/// Keywords schemars may write that the API's schemas don't accept. None of our field names
+/// is one of these, which matters because `fit_to_api` also walks `properties` maps.
+const UNSUPPORTED_KEYWORDS: [&str; 7] = [
+    "$schema",
+    "minimum",
+    "maximum",
+    "exclusiveMinimum",
+    "exclusiveMaximum",
+    "minLength",
+    "maxLength",
+];
+
+/// One client for every call, so connections are reused.
+static CLIENT: LazyLock<reqwest::Client> = LazyLock::new(reqwest::Client::new);
 
 #[derive(Deserialize)]
-struct CliOutput<T> {
-    is_error: bool,
-    structured_output: Option<T>,
-    #[serde(default)]
-    total_cost_usd: f64,
-    #[serde(default)]
-    usage: CliUsage,
+struct ApiResponse {
+    content: Vec<ContentBlock>,
+    stop_reason: Option<String>,
+    usage: ApiUsage,
 }
 
-#[derive(Default, Deserialize)]
+#[derive(Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+enum ContentBlock {
+    Text {
+        text: String,
+    },
+    #[serde(other)]
+    Other,
+}
+
+#[derive(Deserialize)]
 #[serde(default)]
-struct CliUsage {
+#[derive(Default)]
+struct ApiUsage {
     input_tokens: i64,
     cache_creation_input_tokens: i64,
     cache_read_input_tokens: i64,
     output_tokens: i64,
 }
 
-/// What one call used. The cost is the CLI's own estimate at list price.
-#[derive(Debug, Clone, Copy, PartialEq)]
+/// What one call used. The cost is on the Console's usage page.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ModelUsage {
     /// Includes the tokens written to and read from the prompt cache.
     pub input_tokens: i64,
     pub output_tokens: i64,
-    pub cost_usd: f64,
 }
 
 pub struct ModelReply<T> {
@@ -57,96 +94,110 @@ pub async fn ask<T>(system_prompt: &str, prompt: &str) -> Result<ModelReply<T>, 
 where
     T: DeserializeOwned + JsonSchema,
 {
-    let schema = answer_schema::<T>();
-    let stdout = tokio::time::timeout(TIMEOUT, run(system_prompt, &schema, prompt))
+    let api_key = std::env::var(API_KEY_VAR)
+        .ok()
+        .filter(|key| !key.is_empty())
+        .ok_or_else(|| unavailable("ANTHROPIC_API_KEY is not set"))?;
+    let body = json!({
+        "model": MODEL,
+        "max_tokens": MAX_TOKENS,
+        "system": system_prompt,
+        "messages": [{ "role": "user", "content": prompt }],
+        "output_config": {
+            "format": { "type": "json_schema", "schema": answer_schema::<T>() }
+        },
+    });
+
+    let response = CLIENT
+        .post(API_URL)
+        .header("x-api-key", api_key)
+        .header("anthropic-version", API_VERSION)
+        .timeout(TIMEOUT)
+        .json(&body)
+        .send()
         .await
-        .map_err(|_| unavailable("the model call timed out"))??;
-    parse(&stdout)
-}
-
-/// Derived from the Rust type, so the two cannot drift apart. Draft 7 with everything
-/// inlined is the plainest form for the CLI to read.
-fn answer_schema<T: JsonSchema>() -> String {
-    SchemaSettings::draft07()
-        .with(|settings| settings.inline_subschemas = true)
-        .into_generator()
-        .into_root_schema_for::<T>()
-        .to_value()
-        .to_string()
-}
-
-async fn run(system_prompt: &str, schema: &str, prompt: &str) -> Result<Vec<u8>, AppError> {
-    let forwarded = FORWARDED_ENV
-        .iter()
-        .filter_map(|name| std::env::var_os(name).map(|value| (*name, value)));
-
-    let mut child = Command::new(BINARY)
-        .arg("--print")
-        .args(["--output-format", "json"])
-        .args(["--model", MODEL])
-        .args(["--system-prompt", system_prompt])
-        .args(["--json-schema", schema])
-        // No built-in tools, MCP servers, user or project settings, or saved session.
-        .args(["--tools", ""])
-        .arg("--strict-mcp-config")
-        .args(["--setting-sources", ""])
-        .arg("--no-session-persistence")
-        .env_clear()
-        .envs(forwarded)
-        .env(QUIET_CLI_ENV.0, QUIET_CLI_ENV.1)
-        // Outside the repository, so no project instructions are picked up.
-        .current_dir(std::env::temp_dir())
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        // A timed out or abandoned request must not leave the process running.
-        .kill_on_drop(true)
-        .spawn()
-        .map_err(|error| unavailable(&format!("could not start the CLI: {error}")))?;
-
-    // The prompt goes through stdin so employee data never shows in the process list.
-    let mut stdin = child
-        .stdin
-        .take()
-        .ok_or_else(|| unavailable("the CLI has no stdin"))?;
-    stdin
-        .write_all(prompt.as_bytes())
+        .map_err(|error| unavailable(&format!("the API call failed: {error}")))?;
+    let status = response.status();
+    let bytes = response
+        .bytes()
         .await
-        .map_err(|error| unavailable(&format!("could not send the prompt: {error}")))?;
-    drop(stdin);
-
-    let output = child
-        .wait_with_output()
-        .await
-        .map_err(|error| unavailable(&format!("the CLI did not finish: {error}")))?;
-    if !output.status.success() {
-        let stderr = String::from_utf8_lossy(&output.stderr);
-        return Err(unavailable(&format!(
-            "the CLI exited with {}: {stderr}",
-            output.status
-        )));
+        .map_err(|error| unavailable(&format!("the API answer was cut off: {error}")))?;
+    if !status.is_success() {
+        // The API's error says what was wrong, for example with the schema. It never
+        // contains the key.
+        let detail = String::from_utf8_lossy(&bytes);
+        return Err(unavailable(&format!("the API answered {status}: {detail}")));
     }
-    Ok(output.stdout)
+    parse(&bytes)
 }
 
-fn parse<T: DeserializeOwned>(stdout: &[u8]) -> Result<ModelReply<T>, AppError> {
-    let output: CliOutput<T> = serde_json::from_slice(stdout)
-        .map_err(|error| unavailable(&format!("unreadable CLI output: {error}")))?;
-    let answer = output
-        .structured_output
-        .filter(|_| !output.is_error)
-        .ok_or_else(|| unavailable("the model returned no answer"))?;
+fn parse<T: DeserializeOwned>(body: &[u8]) -> Result<ModelReply<T>, AppError> {
+    let response: ApiResponse = serde_json::from_slice(body)
+        .map_err(|error| unavailable(&format!("unreadable API answer: {error}")))?;
+    // Anything but a finished answer (cut off at max_tokens, a refusal) may not be valid.
+    if response.stop_reason.as_deref() != Some("end_turn") {
+        let reason = response.stop_reason.unwrap_or_default();
+        return Err(unavailable(&format!("the model stopped early: {reason}")));
+    }
+    let text = response
+        .content
+        .iter()
+        .find_map(|block| match block {
+            ContentBlock::Text { text } => Some(text.as_str()),
+            ContentBlock::Other => None,
+        })
+        .ok_or_else(|| unavailable("the model returned no text"))?;
+    let answer = serde_json::from_str(text)
+        .map_err(|error| unavailable(&format!("the answer is not in the schema: {error}")))?;
     let usage = ModelUsage {
-        input_tokens: output.usage.input_tokens
-            + output.usage.cache_creation_input_tokens
-            + output.usage.cache_read_input_tokens,
-        output_tokens: output.usage.output_tokens,
-        cost_usd: output.total_cost_usd,
+        input_tokens: response.usage.input_tokens
+            + response.usage.cache_creation_input_tokens
+            + response.usage.cache_read_input_tokens,
+        output_tokens: response.usage.output_tokens,
     };
     Ok(ModelReply { answer, usage })
 }
 
-/// Logs the real cause; the user only learns that the assistant is unavailable.
+/// Derived from the Rust type, so the two can't drift apart, then fitted to what the API
+/// accepts.
+fn answer_schema<T: JsonSchema>() -> Value {
+    let mut schema = SchemaSettings::draft07()
+        .with(|settings| settings.inline_subschemas = true)
+        .into_generator()
+        .into_root_schema_for::<T>()
+        .to_value();
+    fit_to_api(&mut schema);
+    schema
+}
+
+/// `anyOf` instead of `oneOf`, closed objects, and no keywords or formats the API refuses.
+fn fit_to_api(schema: &mut Value) {
+    match schema {
+        Value::Object(map) => {
+            if let Some(variants) = map.remove("oneOf") {
+                map.insert("anyOf".to_owned(), variants);
+            }
+            let unsupported_format = map
+                .get("format")
+                .and_then(Value::as_str)
+                .is_some_and(|format| !SUPPORTED_FORMATS.contains(&format));
+            if unsupported_format {
+                map.remove("format");
+            }
+            for keyword in UNSUPPORTED_KEYWORDS {
+                map.remove(keyword);
+            }
+            if map.contains_key("properties") {
+                map.insert("additionalProperties".to_owned(), Value::Bool(false));
+            }
+            map.values_mut().for_each(fit_to_api);
+        }
+        Value::Array(items) => items.iter_mut().for_each(fit_to_api),
+        _ => {}
+    }
+}
+
+/// Logs the real cause. The user only learns that the assistant is unavailable.
 fn unavailable(cause: &str) -> AppError {
     tracing::error!(cause, "assistant model call failed");
     AppError::AgentUnavailable
@@ -154,44 +205,72 @@ fn unavailable(cause: &str) -> AppError {
 
 #[cfg(test)]
 mod tests {
-    use super::{FORWARDED_ENV, ModelUsage, parse};
+    use serde_json::Value;
+
+    use super::{ModelUsage, SUPPORTED_FORMATS, answer_schema, parse};
     use crate::dto::AgentChatResponse;
 
-    #[test]
-    fn reads_the_structured_answer() {
-        let stdout =
-            br#"{"is_error":false,"structured_output":{"reply":"Which dates?","proposal":null}}"#;
-        let reply = parse::<AgentChatResponse>(stdout).unwrap();
-        assert_eq!(reply.answer.reply, "Which dates?");
+    fn body(stop_reason: &str) -> String {
+        format!(
+            r#"{{"content":[{{"type":"text","text":"{{\"reply\":\"Which dates?\",\"proposal\":null}}"}}],
+            "stop_reason":"{stop_reason}",
+            "usage":{{"input_tokens":2,"cache_creation_input_tokens":30,
+                     "cache_read_input_tokens":400,"output_tokens":7}}}}"#
+        )
     }
 
     #[test]
-    fn counts_cached_tokens_as_input() {
-        let stdout = br#"{"is_error":false,"total_cost_usd":0.5,
-            "usage":{"input_tokens":2,"cache_creation_input_tokens":30,
-                     "cache_read_input_tokens":400,"output_tokens":7},
-            "structured_output":{"reply":"Hi","proposal":null}}"#;
-        let usage = parse::<AgentChatResponse>(stdout).unwrap().usage;
+    fn reads_the_answer_and_counts_cached_tokens_as_input() {
+        let reply = parse::<AgentChatResponse>(body("end_turn").as_bytes()).unwrap();
+        assert_eq!(reply.answer.reply, "Which dates?");
         let expected = ModelUsage {
             input_tokens: 432,
             output_tokens: 7,
-            cost_usd: 0.5,
         };
-        assert_eq!(usage, expected);
+        assert_eq!(reply.usage, expected);
     }
 
     #[test]
-    fn never_hands_an_api_key_to_the_cli() {
-        assert!(
-            FORWARDED_ENV
-                .iter()
-                .all(|name| !name.starts_with("ANTHROPIC_"))
-        );
+    fn rejects_an_answer_that_was_cut_off() {
+        assert!(parse::<AgentChatResponse>(body("max_tokens").as_bytes()).is_err());
     }
 
     #[test]
-    fn rejects_a_failed_call() {
-        let stdout = br#"{"is_error":true,"structured_output":null}"#;
-        assert!(parse::<AgentChatResponse>(stdout).is_err());
+    fn rejects_text_that_is_not_the_answer_shape() {
+        let body = br#"{"content":[{"type":"text","text":"Sure!"}],
+            "stop_reason":"end_turn","usage":{}}"#;
+        assert!(parse::<AgentChatResponse>(body).is_err());
+    }
+
+    /// The API refuses the whole call if the schema uses something it doesn't support.
+    #[test]
+    fn the_schema_uses_only_what_the_api_accepts() {
+        fn check(schema: &Value, path: &str) {
+            match schema {
+                Value::Object(map) => {
+                    assert!(!map.contains_key("oneOf"), "oneOf at {path}");
+                    if map.contains_key("properties") {
+                        assert_eq!(
+                            map.get("additionalProperties"),
+                            Some(&Value::Bool(false)),
+                            "open object at {path}"
+                        );
+                    }
+                    if let Some(format) = map.get("format").and_then(Value::as_str) {
+                        assert!(SUPPORTED_FORMATS.contains(&format), "{format} at {path}");
+                    }
+                    for (key, value) in map {
+                        check(value, &format!("{path}/{key}"));
+                    }
+                }
+                Value::Array(items) => {
+                    for (index, item) in items.iter().enumerate() {
+                        check(item, &format!("{path}/{index}"));
+                    }
+                }
+                _ => {}
+            }
+        }
+        check(&answer_schema::<AgentChatResponse>(), "");
     }
 }
