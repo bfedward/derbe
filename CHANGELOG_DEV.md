@@ -4,6 +4,26 @@ Internal development history for Derbe. Not user-facing.
 
 ## [Unreleased]
 
+- Fixed `pnpm dev` compiling while PostgreSQL was still starting up, which failed every `sqlx` query macro. `wait-on tcp:5432` only checked that the port was open. The new `dev:db-ready` script waits until `sqlx migrate info` can query the database.
+
+- The assistant takes attachments: a paperclip in the message box, or drag and drop anywhere on the panel. Confirming a new request uploads them through the existing attachment endpoint; a failed upload keeps the request and is shown on the card. The model gets only the file names (`attached_files`), never the content.
+- Added a first version of a leave assistant: a round button, bottom right, opens a resizable side panel (the page moves over, full screen on mobile) where an employee can say "next Friday off" and get a leave request to confirm, or ask to cancel one. New crate `derbe-agent`, one endpoint `POST /agent/messages`.
+  - The assistant never writes. The model gets no tools: the backend loads the leave types and the leave the signed in user may see, and asks for a JSON answer with an optional proposal. The confirm button sends it to the existing endpoints (`POST /leaveRequests`, `PUT /leaveRequests/{id}/status`), so every existing check applies.
+  - The employee and status are not part of a proposal, so the model cannot pick them. A proposal with an unknown leave type or no working day is dropped.
+  - Cancelling is limited to the user's own requests that are still undecided (Pending or More Info Required), checked by the server on the answer and again by the app on confirm, keeping the notes. `LeaveStatus::is_undecided` is now the single definition of "undecided".
+  - Everyone can ask who is off: the model gets the approved leave of the next 90 days (names and dates), the same data as All Leave. Names of colleagues therefore reach the model.
+  - Admins and managers can accept, reject or ask for more information. The model only gets the pending requests that `get_team_leave` returns for that role (a manager's direct reports, everyone for an admin), without the user's own. A decision on any other id is dropped, and the status endpoint checks the permission again on confirm. Notes are kept.
+  - The chat is reset when another account signs in on the same tab.
+  - Each proposal stays in the chat under its answer. Only the newest one can be confirmed.
+  - Open to the roles that may create leave (not Demo). Limits: 20 messages of 2000 characters, 2 model calls at once, 45 second timeout (nginx stops waiting at 60). Chat history is not stored.
+  - Each employee gets 30 messages a day (UTC) and one call at a time, otherwise 429. A message counts when the model is called, even if the call fails. New table `agent_usage` (migration 0014) also keeps tokens per employee per day. The one at a time rule is held in memory, so it applies per backend instance.
+  - After migration 0014 has run on a database, a branch without that file will not start against it.
+  - The model is called through the Claude API (`POST /v1/messages`, `claude-sonnet-5-5`) with an API key from the Claude Console, read from `ANTHROPIC_API_KEY`. Empty turns the assistant off. It replaces the `claude` CLI, because a Claude subscription may not serve other people's requests and Claude Code may not be run in a product on the users' behalf. The backend image no longer installs the CLI.
+  - The answer uses the API's structured outputs: the schema derived from the Rust type is adjusted to what the API accepts (`anyOf` for `oneOf`, closed objects, supported formats only), and a unit test checks it. A reply that was cut off or isn't in the schema becomes "unavailable".
+  - Every message sends the data again, so the model gets only the fields its rules use: one line per person in the calendar, at most 100 absences (the soonest, and it is told how far the list is complete), at most 50 requests to decide, and the newest 8000 characters of the chat.
+  - The JSON schema the model must answer in is derived from the Rust answer type (new dependency `schemars`), so the two cannot drift apart.
+  - `LeaveRequestValues` now also derives `Serialize` and `JsonSchema`, and `requested_days` is public so the assistant uses the same rule as create.
+
 - Deleted `derbe-frontend/src/bindings/CreatedEmployeeResponse.ts`. The backend no longer exports that type, and ts-rs never removes bindings it has stopped generating.
 
 - Fixed overlapping accepted leave only being detected in one case (SUGGESTIONS_W5 item 1). `ensure_no_accepted_leave_conflict` asked whether an accepted request sat entirely inside the new one (`date_from BETWEEN … AND date_to BETWEEN …`), so a request partly overlapping accepted leave, or sitting inside it, could still be accepted. It now uses the overlap check that My Leave and All Leave already use: `date_from <= $4 AND date_to >= $3`. Two half days on the same date also count as overlapping, which is still an open question.

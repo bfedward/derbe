@@ -33,6 +33,13 @@
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
+  --animate-dock-in: dock-in 200ms ease-out;
+
+  @keyframes dock-in {
+    from {
+      transform: translateX(100%);
+    }
+  }
 }
 
 :root {

@@ -32,6 +32,8 @@ services:
       DATABASE_URL: postgres://${POSTGRES_USER:-derbe}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is empty or missing in ~/derbe/.env}@db:5432/${POSTGRES_DATABASE:-derbe}
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is empty or missing in ~/derbe/.env}
       RESEND_API_KEY: ${RESEND_API_KEY:-}
+      # Leave assistant: an API key from the Claude Console (Commercial Terms). Empty turns it off.
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       EMAIL_FROM: "Derbe <notifications@notify.derbe.app>"
       APP_BASE_URL: https://${DERBE_DOMAIN}
       S3_ENDPOINT: ${S3_ENDPOINT:?S3_ENDPOINT is empty or missing in ~/derbe/.env}

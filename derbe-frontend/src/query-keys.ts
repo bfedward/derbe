@@ -11,6 +11,7 @@ export const derbeKeys = {
   myLeaveAll: () => [...derbeKeys.all, "my-leave"] as const,
   myLeave: (year: number) => [...derbeKeys.all, "my-leave", year] as const,
   teamLeave: () => [...derbeKeys.all, "team-leave"] as const,
+  allLeaveAll: () => [...derbeKeys.all, "all-leave"] as const,
   allLeave: (year: number, month: number) =>
     [...derbeKeys.all, "all-leave", year, month] as const,
   leaveRequest: (id: number) => [...derbeKeys.all, "leave-request", id] as const,

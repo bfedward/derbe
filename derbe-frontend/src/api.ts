@@ -1,4 +1,6 @@
 import { queryOptions, skipToken } from "@tanstack/react-query";
+import type { AgentChatRequest } from "@/bindings/AgentChatRequest";
+import type { AgentChatResponse } from "@/bindings/AgentChatResponse";
 import type { AllLeaveRequest } from "@/bindings/AllLeaveRequest";
 import type { AllLeaveResponse } from "@/bindings/AllLeaveResponse";
 import type { DivisionResponse } from "@/bindings/DivisionResponse";
@@ -37,6 +39,7 @@ interface LoginRequest {
 }
 
 const API_PATHS = {
+  agentMessages: "/agent/messages",
   login: "/login",
   myProfile: "/employees/me",
   setPassword: "/setPassword",
@@ -243,6 +246,10 @@ export function getLeaveRequest(id: number, signal?: AbortSignal) {
   return request<LeaveRequestDetailsResponse>(`${API_PATHS.leaveRequests}/${id}`, {
     signal,
   });
+}
+
+export function sendAgentMessage(input: AgentChatRequest) {
+  return postJson<AgentChatResponse>(API_PATHS.agentMessages, input);
 }
 
 export function createLeaveRequest(input: LeaveRequestCreate) {

@@ -4,6 +4,7 @@ use axum::{
     routing::{get, post, put},
 };
 
+use derbe_agent::handlers as agent_handlers;
 use derbe_core::state::AppState;
 use derbe_divisions::handlers as division_handlers;
 use derbe_employees::handlers as employee_handlers;
@@ -80,4 +81,5 @@ pub fn router() -> Router<AppState> {
         .route("/myLeave", post(leave_request_handlers::get_my_leave))
         .route("/teamLeave", get(leave_request_handlers::get_team_leave))
         .route("/allLeave", post(leave_request_handlers::get_all_leave))
+        .route("/agent/messages", post(agent_handlers::send_message))
 }

@@ -57,8 +57,9 @@ Settings > Environments > create `production` (optionally add yourself as requir
 | secret   | `POSTGRES_PASSWORD`     | long random string (`openssl rand -hex 32`)       |
 | secret   | `JWT_SECRET`            | long random string (`openssl rand -hex 48`)       |
 | secret   | `RESEND_API_KEY`        | content of `derbe-production`                     |
-| secret   | `S3_ACCESS_KEY`         | Object Storage access key (see step 5)                |
-| secret   | `S3_SECRET_KEY`         | Object Storage secret key (see step 5)    
+| secret   | `ANTHROPIC_API_KEY`     | optional, for the leave assistant (see step 6)    |
+| secret   | `S3_ACCESS_KEY`         | Object Storage access key (see step 5)            |
+| secret   | `S3_SECRET_KEY`         | Object Storage secret key (see step 5)            |
 | variable | `SERVER_IP`             | server IPv4                                       |
 | variable | `PROD_DOCKER_REPOSITORY`| Docker Hub repository name, e.g. `derbe`          |
 | variable | `DERBE_DOMAIN`          | e.g. `derbe.example.com`                          |
@@ -96,6 +97,12 @@ aws s3 rm "s3://$BUCKET/test/hello.txt" --profile derbe-prod --endpoint-url "$EN
 ```
 
 **Replacing the keys** (if they leak, or for routine rotation): generate a new pair, update `S3_ACCESS_KEY` and `S3_SECRET_KEY` in GitHub, deploy, check uploads work, then delete the old pair in the Console. Deleting the old pair first would break uploads until the deploy finishes.
+
+### 6. Leave assistant (optional)
+
+In the Claude Console, in the Derbe organisation, add credit, then create a `Derbe production` workspace with a spend limit. Create a service account API key in that workspace and add it as the `ANTHROPIC_API_KEY` secret of the `production` environment, then deploy. Development uses a personal key from a separate workspace with its own limit.
+
+Without the secret, the assistant answers "unavailable" and the rest of the app works. Calls are billed to the Console organisation under Anthropic's Commercial Terms. Each employee can send 30 messages a day (`agent_usage`), and the cost is on the Console's usage page. If the key leaks, disable it in the Console, create a new one, update the secret and deploy.
 
 ## Deploy
 

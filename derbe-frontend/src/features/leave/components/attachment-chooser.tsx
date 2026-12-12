@@ -5,8 +5,7 @@ import { Button } from "@/components/ui/button";
 import {
   ACCEPTED_ATTACHMENT_TYPES,
   ATTACHMENT_HINT,
-  attachmentProblem,
-  MAX_ATTACHMENTS,
+  selectAttachments,
 } from "@/features/leave/attachments";
 
 type AttachmentChooserProps = {
@@ -35,29 +34,9 @@ export function AttachmentChooser({
     event.target.value = "";
     if (chosen.length === 0) return;
 
-    const found: string[] = [];
-    const accepted: File[] = [];
-    for (const file of chosen) {
-      const problem = attachmentProblem(file);
-      if (problem) {
-        found.push(problem);
-      } else {
-        accepted.push(file);
-      }
-    }
-    const skipped = accepted.length - room;
-    if (skipped > 0) {
-      found.push(
-        `A leave request can have up to ${MAX_ATTACHMENTS} files, so ${
-          skipped === 1 ? "1 file wasn't" : `${skipped} files weren't`
-        } added.`,
-      );
-    }
-
-    // Two files with the same problem and name would give the same message twice.
-    setProblems([...new Set(found)]);
-    const toAdd = accepted.slice(0, room);
-    if (toAdd.length > 0) onChoose(toAdd);
+    const { accepted, problems: found } = selectAttachments(chosen, room);
+    setProblems(found);
+    if (accepted.length > 0) onChoose(accepted);
   }
 
   return (
