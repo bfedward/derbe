@@ -4,7 +4,7 @@ use sqlx::PgConnection;
 use uuid::Uuid;
 
 use crate::dto::request::{EmployeeCreate, EmployeeUpdate};
-use crate::dto::response::{EmployeeProfileResponse, EmployeeResponse};
+use crate::dto::response::{DirectoryEntry, EmployeeProfileResponse, EmployeeResponse};
 
 use crate::model::EmploymentType;
 use derbe_core::model::{EmployeeAccess, EmployeeRole};
@@ -100,6 +100,29 @@ pub async fn list(ctx: &AppState) -> Result<Vec<EmployeeResponse>, AppError> {
             FROM employees
             ORDER BY last_name
             "#
+    )
+    .fetch_all(&ctx.pool)
+    .await?)
+}
+
+/// Current employees with names instead of ids, for the leave assistant's search.
+pub async fn directory(ctx: &AppState) -> Result<Vec<DirectoryEntry>, AppError> {
+    Ok(sqlx::query_as!(
+        DirectoryEntry,
+        r#"
+            SELECT
+                e.first_name || ' ' || e.last_name AS "name!",
+                e.job_title,
+                d.name AS "division!",
+                l.name AS "location!",
+                m.first_name || ' ' || m.last_name AS "manager?"
+            FROM employees e
+            JOIN divisions d ON e.division_id = d.id
+            JOIN locations l ON e.location_id = l.id
+            LEFT JOIN employees m ON e.manager_unid = m.unid AND m.deleted_at IS NULL
+            WHERE e.deleted_at IS NULL
+            ORDER BY e.last_name, e.first_name, e.unid
+        "#
     )
     .fetch_all(&ctx.pool)
     .await?)

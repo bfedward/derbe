@@ -6,7 +6,7 @@ use derbe_core::{
 use derbe_email::model::{EmailTemplate, EmployeeInvitePayload, PasswordResetPayload};
 use uuid::Uuid;
 
-use crate::dto::response::EmployeeProfileResponse;
+use crate::dto::response::{DirectoryEntry, EmployeeProfileResponse};
 use crate::dto::{
     request::{EmployeeCreate, EmployeeUpdate},
     response::EmployeeResponse,
@@ -35,6 +35,10 @@ pub async fn get_access_by_id(unid: Uuid, ctx: &AppState) -> Result<EmployeeAcce
 
 pub async fn list(ctx: &AppState) -> Result<Vec<EmployeeResponse>, AppError> {
     repository::list(ctx).await
+}
+
+pub async fn directory(ctx: &AppState) -> Result<Vec<DirectoryEntry>, AppError> {
+    repository::directory(ctx).await
 }
 
 pub async fn create(

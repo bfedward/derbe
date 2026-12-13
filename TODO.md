@@ -7,7 +7,7 @@
 
 - Add Playwright scripts
 
-- Pagination? Cursoring? GraphQL??
+- Pagination? Cursoring? GraphQL?? Suggestions W5
 
 - Reset password link on login screen
 

@@ -21,7 +21,10 @@ use derbe_auth::{
     handlers::{login, logout, me, set_password},
     middleware::require_auth,
 };
-use derbe_core::{configuration::Settings, state::AppState};
+use derbe_core::{
+    configuration::{AgentSettings, Settings},
+    state::AppState,
+};
 use derbe_email::{retention, worker};
 
 #[derive(Debug, Error)]
@@ -63,11 +66,20 @@ pub async fn serve(configuration: Settings) -> Result<(), ServeError> {
 
     retention::spawn(pool.clone());
 
+    let agent = AgentSettings::new(
+        configuration.anthropic_api_key,
+        configuration.anthropic_model,
+    );
+    if agent.is_none() {
+        tracing::info!("leave assistant is off: ANTHROPIC_API_KEY is not set");
+    }
+
     let state = AppState {
         pool,
         jwt_secret: Arc::new(configuration.jwt_secret),
         app_env: configuration.app_env,
         media,
+        agent: agent.map(Arc::new),
     };
 
     let app = app_router(state, &configuration.cors_origins);

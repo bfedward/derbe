@@ -27,6 +27,9 @@ pub struct ModelContext<'a> {
     pub today: NaiveDate,
     pub weekday: String,
     pub leave_types: Vec<LeaveType<'a>>,
+    /// The names `search_employees` can filter by.
+    pub divisions: Vec<&'a str>,
+    pub locations: Vec<&'a str>,
     pub my_leave: &'a [MyLeaveResponse],
     /// The company calendar of approved leave, which every user can see.
     pub absences: Vec<String>,
@@ -35,7 +38,6 @@ pub struct ModelContext<'a> {
     pub pending_decisions: Vec<PendingDecision<'a>>,
     pub pending_decisions_not_shown: usize,
     pub attached_files: &'a [String],
-    pub conversation: &'a [AgentMessage],
 }
 
 #[derive(Serialize)]

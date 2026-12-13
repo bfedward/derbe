@@ -101,9 +101,8 @@ pub struct LeaveProposal {
     pub notes: Option<String>,
 }
 
-/// Also the shape the model must answer in: its JSON schema is derived from this type.
-#[derive(Debug, Serialize, Deserialize, TS, JsonSchema)]
-#[schemars(deny_unknown_fields)]
+/// What the app receives: the model's words and, at most, one proposal to confirm.
+#[derive(Debug, Serialize, Deserialize, TS)]
 #[ts(export)]
 pub struct AgentChatResponse {
     pub reply: String,

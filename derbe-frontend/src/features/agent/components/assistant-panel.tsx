@@ -32,6 +32,11 @@ const STARTERS = [
     description: "Approved leave in the coming weeks",
     prompt: "Who is off in the next two weeks?",
   },
+  {
+    title: "Find a colleague",
+    description: "Who someone is, or who works where",
+    prompt: "Who works in my division?",
+  },
 ] as const;
 
 const DECIDER_STARTER = {
@@ -122,8 +127,8 @@ export function AssistantPanel({
             <div className="py-4">
               <p className="text-sm font-medium">How can I help?</p>
               <p className="mt-2 text-xs leading-5 text-muted-foreground">
-                Say when you want time off, or ask about or cancel your leave. You confirm
-                before anything changes.
+                Say when you want time off, ask about your leave or who is off, or find a
+                colleague. You confirm before anything changes.
               </p>
               <div className="mt-5 space-y-1">
                 {starters.map(({ title, description, prompt }) => (

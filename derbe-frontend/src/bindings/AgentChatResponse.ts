@@ -2,6 +2,6 @@
 import type { AgentProposal } from "./AgentProposal";
 
 /**
- * Also the shape the model must answer in: its JSON schema is derived from this type.
+ * What the app receives: the model's words and, at most, one proposal to confirm.
  */
 export type AgentChatResponse = { reply: string, proposal: AgentProposal | null, };

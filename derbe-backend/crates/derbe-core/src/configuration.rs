@@ -1,4 +1,7 @@
-use secrecy::SecretBox;
+use secrecy::{ExposeSecret, SecretBox};
+
+/// Used when `ANTHROPIC_MODEL` is missing or empty.
+pub const DEFAULT_ANTHROPIC_MODEL: &str = "claude-sonnet-5-5";
 
 /// Read from environment variables (a local `.env` is loaded first), so dev and prod share one path.
 #[derive(serde::Deserialize)]
@@ -26,12 +29,37 @@ pub struct Settings {
     pub s3_bucket: String,
     pub s3_access_key: SecretBox<String>,
     pub s3_secret_key: SecretBox<String>,
+    /// Claude Console API key for the leave assistant. Missing or empty turns it off.
+    #[serde(default)]
+    pub anthropic_api_key: Option<SecretBox<String>>,
+    /// Missing or empty means `DEFAULT_ANTHROPIC_MODEL`.
+    #[serde(default)]
+    pub anthropic_model: String,
 }
 
 #[derive(serde::Deserialize, Copy, Clone, PartialEq)]
 pub enum AppEnvironment {
     Production,
     Development,
+}
+
+/// How the leave assistant reaches the Claude API. Only built when there is a key.
+pub struct AgentSettings {
+    pub api_key: SecretBox<String>,
+    pub model: String,
+}
+
+impl AgentSettings {
+    /// `None` when the key is missing or empty, which turns the assistant off.
+    pub fn new(api_key: Option<SecretBox<String>>, model: String) -> Option<Self> {
+        let api_key = api_key.filter(|key| !key.expose_secret().trim().is_empty())?;
+        let model = if model.trim().is_empty() {
+            DEFAULT_ANTHROPIC_MODEL.to_owned()
+        } else {
+            model
+        };
+        Some(Self { api_key, model })
+    }
 }
 
 fn default_host() -> String {
@@ -118,5 +146,32 @@ mod tests {
         let without = vars(&[]).into_iter().filter(|(k, _)| k != "APP_BASE_URL");
 
         assert!(envy::from_iter::<_, Settings>(without).is_err());
+    }
+
+    #[test]
+    fn the_assistant_is_off_without_a_key() {
+        let settings: Settings = envy::from_iter(vars(&[])).expect("settings should parse");
+        assert!(AgentSettings::new(settings.anthropic_api_key, settings.anthropic_model).is_none());
+
+        let blank = SecretBox::new(Box::new("  ".to_owned()));
+        assert!(AgentSettings::new(Some(blank), String::new()).is_none());
+    }
+
+    #[test]
+    fn the_assistant_model_has_a_default() {
+        let settings: Settings =
+            envy::from_iter(vars(&[("ANTHROPIC_API_KEY", "key")])).expect("settings should parse");
+        let agent = AgentSettings::new(settings.anthropic_api_key, settings.anthropic_model)
+            .expect("a key turns the assistant on");
+        assert_eq!(agent.model, DEFAULT_ANTHROPIC_MODEL);
+
+        let chosen: Settings = envy::from_iter(vars(&[
+            ("ANTHROPIC_API_KEY", "key"),
+            ("ANTHROPIC_MODEL", "claude-haiku-5-5"),
+        ]))
+        .expect("settings should parse");
+        let agent = AgentSettings::new(chosen.anthropic_api_key, chosen.anthropic_model)
+            .expect("a key turns the assistant on");
+        assert_eq!(agent.model, "claude-haiku-5-5");
     }
 }

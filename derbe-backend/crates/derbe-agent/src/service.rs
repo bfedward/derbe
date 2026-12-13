@@ -11,15 +11,19 @@ use derbe_leave_requests::{
     service::requested_days,
 };
 use derbe_leave_types::dto::response::LeaveTypeResponse;
+use serde_json::{Value, json};
 use tokio::sync::Semaphore;
 use uuid::Uuid;
 
 use crate::{
     claude,
     context::{self, Absences, LeaveType, ModelContext, PendingDecision},
-    dto::{AgentChatRequest, AgentChatResponse, AgentProposal, MAX_MESSAGE_CHARS},
+    dto::{
+        AgentChatRequest, AgentChatResponse, AgentMessage, AgentProposal, AgentRole,
+        MAX_MESSAGE_CHARS,
+    },
     in_flight::EmployeeTurn,
-    usage,
+    tools, usage,
 };
 
 const SYSTEM_PROMPT: &str = include_str!("system-prompt.md");
@@ -36,6 +40,8 @@ const ALREADY_ANSWERING_MESSAGE: &str =
     "The assistant is still answering your previous message, please wait";
 const DAILY_LIMIT_MESSAGE: &str =
     "You have reached today's limit for the assistant. It resets at midnight UTC.";
+/// Shown when the model proposes something without any words of its own.
+const PROPOSAL_REPLY: &str = "Here is the change for you to confirm.";
 
 static MODEL_CALLS: Semaphore = Semaphore::const_new(MAX_CONCURRENT_CALLS);
 
@@ -44,6 +50,10 @@ pub async fn reply(
     input: AgentChatRequest,
     state: &AppState,
 ) -> Result<AgentChatResponse, AppError> {
+    // Off without an API key: refuse before loading anything or counting the message.
+    let Some(agent) = state.agent.as_deref() else {
+        return Err(AppError::AgentUnavailable);
+    };
     let _turn = EmployeeTurn::try_start(user.unid)
         .ok_or(AppError::TooManyRequests(ALREADY_ANSWERING_MESSAGE))?;
     let _permit = MODEL_CALLS
@@ -52,6 +62,8 @@ pub async fn reply(
 
     let today = Utc::now().date_naive();
     let leave_types = derbe_leave_types::service::list(state).await?;
+    let divisions = derbe_divisions::service::list(state).await?;
+    let locations = derbe_locations::service::list(state).await?;
     let my_leave = derbe_leave_requests::service::get_my_leave(
         user.unid,
         MyLeaveRequest {
@@ -80,27 +92,55 @@ pub async fn reply(
         today,
         weekday: today.weekday().to_string(),
         leave_types: LeaveType::list(&leave_types),
+        divisions: divisions
+            .iter()
+            .map(|division| division.name.as_str())
+            .collect(),
+        locations: locations
+            .iter()
+            .map(|location| location.name.as_str())
+            .collect(),
         my_leave: &my_leave,
         absences: absences.lines,
         absences_until: absences.complete_until,
         pending_decisions: listed_decisions,
         pending_decisions_not_shown,
         attached_files: &input.attached_files,
-        conversation: context::recent(&input.messages),
     };
-    let prompt = serde_json::to_string(&context).map_err(|error| {
+    let data = serde_json::to_string(&context).map_err(|error| {
         tracing::error!(%error, "could not serialise the assistant context");
         AppError::AgentUnavailable
     })?;
+    let system_prompt = format!("{SYSTEM_PROMPT}\n\nThe data for this request, as JSON:\n{data}");
+    let messages = api_messages(context::recent(&input.messages));
 
     // Counted just before the call: from here on it may use quota, whatever the outcome.
     if !usage::take_message(user.unid, today, state).await? {
         return Err(AppError::TooManyRequests(DAILY_LIMIT_MESSAGE));
     }
-    let reply = claude::ask(SYSTEM_PROMPT, &prompt).await?;
+    let tool_definitions = tools::definitions();
+    let propose = tools::propose();
+    let runner = tools::SessionTools { user, state };
+    let reply = claude::ask(
+        agent,
+        &system_prompt,
+        messages,
+        &tool_definitions,
+        &propose,
+        &runner,
+    )
+    .await?;
     usage::record(user.unid, today, reply.usage, state).await;
+    let answer = AgentChatResponse {
+        reply: if reply.text.is_empty() {
+            PROPOSAL_REPLY.to_owned()
+        } else {
+            reply.text
+        },
+        proposal: reply.result.map(|input| input.proposal),
+    };
     Ok(check_answer(
-        reply.answer,
+        answer,
         &leave_types,
         &my_leave,
         &pending_decisions,
@@ -137,6 +177,13 @@ fn check_answer(
     if let Some((end, _)) = answer.reply.char_indices().nth(max_chars) {
         answer.reply.truncate(end);
     }
+    // Schema-constrained output occasionally leaves the start of the next JSON field
+    // (`  ,`) inside the string. No reply ends that way on purpose.
+    let trimmed = answer
+        .reply
+        .trim_end_matches(|c: char| c.is_whitespace() || c == ',')
+        .len();
+    answer.reply.truncate(trimmed);
     let is_valid = answer
         .proposal
         .as_ref()
@@ -165,6 +212,28 @@ fn check_answer(
     }
 }
 
+/// The chat as API messages. It must start with the user, and the two sides must take
+/// turns, so leading assistant messages are dropped and same-side neighbours are joined.
+fn api_messages(conversation: &[AgentMessage]) -> Vec<Value> {
+    let mut turns: Vec<(AgentRole, String)> = Vec::new();
+    let from_user = conversation
+        .iter()
+        .skip_while(|message| message.role == AgentRole::Assistant);
+    for message in from_user {
+        match turns.last_mut() {
+            Some((role, content)) if *role == message.role => {
+                content.push_str("\n\n");
+                content.push_str(&message.content);
+            }
+            _ => turns.push((message.role, message.content.clone())),
+        }
+    }
+    turns
+        .into_iter()
+        .map(|(role, content)| json!({ "role": role, "content": content }))
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use derbe_core::model::LeaveStatus;
@@ -174,11 +243,16 @@ mod tests {
     };
     use derbe_leave_types::{dto::response::LeaveTypeResponse, model::OthersDaysVisibility};
 
+    use serde_json::json;
     use uuid::Uuid;
 
     use super::{INVALID_PROPOSAL_REPLY, check_answer, without_own};
-    use crate::dto::{
-        AgentChatResponse, AgentProposal, LeaveDecision, LeaveProposal, MAX_MESSAGE_CHARS,
+    use crate::{
+        dto::{
+            AgentChatResponse, AgentMessage, AgentProposal, AgentRole, LeaveDecision,
+            LeaveProposal, MAX_MESSAGE_CHARS,
+        },
+        service::api_messages,
     };
 
     const ANNUAL_LEAVE_ID: i32 = 1;
@@ -340,5 +414,36 @@ mod tests {
         let listed = without_own(team, admin);
         assert_eq!(listed.len(), 1);
         assert_ne!(listed[0].employee_unid, admin);
+    }
+
+    #[test]
+    fn trims_a_stray_comma_at_the_end_of_the_reply() {
+        let mut stray = answer(ANNUAL_LEAVE_ID, FRIDAY);
+        stray.reply = "Only Monday is a working day.  ,".to_owned();
+        let checked = check_answer(stray, &leave_types(), &[], &[]);
+        assert_eq!(checked.reply, "Only Monday is a working day.");
+    }
+
+    #[test]
+    fn sends_the_chat_as_alternating_turns_that_start_with_the_user() {
+        let message = |role, content: &str| AgentMessage {
+            role,
+            content: content.to_owned(),
+        };
+        let conversation = [
+            message(AgentRole::Assistant, "cut off by the budget"),
+            message(AgentRole::User, "Hi"),
+            message(AgentRole::Assistant, "Hello"),
+            message(AgentRole::User, "Book Friday"),
+            message(AgentRole::User, "Annual leave"),
+        ];
+        assert_eq!(
+            api_messages(&conversation),
+            [
+                json!({ "role": "user", "content": "Hi" }),
+                json!({ "role": "assistant", "content": "Hello" }),
+                json!({ "role": "user", "content": "Book Friday\n\nAnnual leave" }),
+            ]
+        );
     }
 }

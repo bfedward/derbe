@@ -42,3 +42,13 @@ pub struct EmployeeProfileResponse {
     #[ts(type = "string | null")]
     pub profile_picture_id: Option<Uuid>,
 }
+
+/// A current employee as the leave assistant may show them: no email, role or ids.
+#[derive(Serialize)]
+pub struct DirectoryEntry {
+    pub name: String,
+    pub job_title: String,
+    pub division: String,
+    pub location: String,
+    pub manager: Option<String>,
+}

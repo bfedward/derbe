@@ -68,6 +68,7 @@ Settings > Environments > create `production` (optionally add yourself as requir
 | variable | `S3_ENDPOINT`           | `https://nbg1.your-objectstorage.com`             |
 | variable | `S3_REGION`             | `nbg1`                                            |
 | variable | `S3_BUCKET`             | `derbe-media-prod`                                |
+| variable | `ANTHROPIC_MODEL`       | optional, e.g. `claude-sonnet-5-5` (see step 6)   |
 
 The Docker Hub repository can be private. Both images live in it, tagged `backend-<sha>` and `frontend-<sha>`.
 
@@ -103,6 +104,8 @@ aws s3 rm "s3://$BUCKET/test/hello.txt" --profile derbe-prod --endpoint-url "$EN
 In the Claude Console, in the Derbe organisation, add credit, then create a `Derbe production` workspace with a spend limit. Create a service account API key in that workspace and add it as the `ANTHROPIC_API_KEY` secret of the `production` environment, then deploy. Development uses a personal key from a separate workspace with its own limit.
 
 Without the secret, the assistant answers "unavailable" and the rest of the app works. Calls are billed to the Console organisation under Anthropic's Commercial Terms. Each employee can send 30 messages a day (`agent_usage`), and the cost is on the Console's usage page. If the key leaks, disable it in the Console, create a new one, update the secret and deploy.
+
+The optional `ANTHROPIC_MODEL` variable picks the model. Without it, the backend uses `claude-sonnet-5-5`. Changing it needs only a deploy, no new release.
 
 ## Deploy
 

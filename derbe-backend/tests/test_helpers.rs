@@ -47,6 +47,7 @@ pub async fn spawn_app() -> TestApp {
         jwt_secret: Arc::new(SecretBox::new(Box::new("test-secret".to_string()))),
         app_env: configuration.app_env,
         media: MediaStore::in_memory(),
+        agent: None,
     };
     let app = app_router(ctx.clone(), &configuration.cors_origins);
 
