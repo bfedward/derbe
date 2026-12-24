@@ -123,3 +123,25 @@ impl TryFrom<EmployeeUpdateRaw> for EmployeeUpdate {
         })
     }
 }
+
+/// One page of the Organisation list. A list filter keeps employees matching any of its
+/// values; employees must match every filter that is set. Repeat a parameter for more than
+/// one value: `location_id=7&location_id=9`.
+#[derive(Debug, Default, Deserialize, TS)]
+#[ts(export)]
+pub struct EmployeePageQuery {
+    /// The `next_cursor` of the previous page.
+    #[ts(type = "string | null")]
+    pub after: Option<Uuid>,
+    /// Rows per page: 20 if left out, kept between 1 and 100.
+    pub limit: Option<u32>,
+    /// Only employees whose full name contains this, in any case.
+    pub search: Option<String>,
+    #[serde(default)]
+    pub division_id: Vec<i32>,
+    #[serde(default)]
+    pub location_id: Vec<i32>,
+    #[serde(default)]
+    #[ts(type = "Array<string>")]
+    pub manager_unid: Vec<Uuid>,
+}

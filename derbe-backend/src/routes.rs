@@ -21,6 +21,7 @@ pub fn router() -> Router<AppState> {
             get(division_handlers::list_divisions).post(division_handlers::create_division),
         )
         .route("/divisions/{id}", get(division_handlers::get_division))
+        .route("/employees/all", get(employee_handlers::list_all_employees))
         .route(
             "/employees",
             get(employee_handlers::list_employees).post(employee_handlers::create_employee),

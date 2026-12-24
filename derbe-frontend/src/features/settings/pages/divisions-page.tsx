@@ -20,7 +20,9 @@ import { ROUTES } from "@/routes";
 
 export function DivisionsPage() {
   const list = usePagedList();
-  const query = useQuery(divisionsPageQueryOptions(list.pageQuery));
+  const query = useQuery(
+    divisionsPageQueryOptions({ search: list.searchTerm, after: list.after }),
+  );
   const { data: currentUser } = useQuery(currentUserQueryOptions());
   return (
     <>

@@ -10,6 +10,39 @@ use ts_rs::TS;
 pub const DEFAULT_PAGE_SIZE: u32 = 20;
 pub const MAX_PAGE_SIZE: u32 = 100;
 
+/// Rows per page: `DEFAULT_PAGE_SIZE` if left out, kept between 1 and `MAX_PAGE_SIZE`.
+pub fn clamp_page_size(limit: Option<u32>) -> u32 {
+    limit.unwrap_or(DEFAULT_PAGE_SIZE).clamp(1, MAX_PAGE_SIZE)
+}
+
+/// An `ILIKE` pattern matching names that contain `search`, or `None` for no filter. `%`
+/// and `_` in the search are escaped, so "50%" finds "50%", not everything starting "50".
+pub fn like_pattern(search: Option<&str>) -> Option<String> {
+    let search = search?.trim();
+    if search.is_empty() {
+        return None;
+    }
+    let escaped = search
+        .replace('\\', "\\\\")
+        .replace('%', "\\%")
+        .replace('_', "\\_");
+    Some(format!("%{escaped}%"))
+}
+
+/// Rows fetched with one extra: drops it, and if it was there, returns the cursor of the
+/// last row shown, as `key` reads it.
+pub fn split_page<T, C>(
+    mut rows: Vec<T>,
+    page_size: u32,
+    key: impl Fn(&T) -> C,
+) -> (Vec<T>, Option<C>) {
+    let size = usize::try_from(page_size).unwrap_or(usize::MAX);
+    let has_more = rows.len() > size;
+    rows.truncate(size);
+    let next = rows.last().filter(|_| has_more).map(key);
+    (rows, next)
+}
+
 /// The query parameters of a paged list.
 #[derive(Debug, Default, Deserialize, TS)]
 #[ts(export)]
@@ -28,9 +61,7 @@ pub struct PageQuery {
 impl PageQuery {
     /// Rows to show.
     pub fn page_size(&self) -> u32 {
-        self.limit
-            .unwrap_or(DEFAULT_PAGE_SIZE)
-            .clamp(1, MAX_PAGE_SIZE)
+        clamp_page_size(self.limit)
     }
 
     /// Rows to fetch: one more than shown, to know whether another page follows.
@@ -38,19 +69,8 @@ impl PageQuery {
         i64::from(self.page_size()) + 1
     }
 
-    /// An `ILIKE` pattern for `search`, or `None` for no filter. `%` and `_` in the search
-    /// are escaped, so "50%" finds "50%", not everything starting with "50".
-    /// `ILIKE` is a Postgres operator, similar to `LIKE` but is case-insensitive.
     pub fn search_pattern(&self) -> Option<String> {
-        let search = self.search.as_deref()?.trim();
-        if search.is_empty() {
-            return None;
-        }
-        let escaped = search
-            .replace('\\', "\\\\")
-            .replace('%', "\\%")
-            .replace('_', "\\_");
-        Some(format!("%{escaped}%"))
+        like_pattern(self.search.as_deref())
     }
 }
 
@@ -66,11 +86,8 @@ pub struct Page<T> {
 impl<T> Page<T> {
     /// From rows fetched with `fetch_limit`: drops the extra row and, if there was one,
     /// points `next_cursor` at the last row shown.
-    pub fn from_rows(mut rows: Vec<T>, query: &PageQuery, id: impl Fn(&T) -> i32) -> Self {
-        let size = usize::try_from(query.page_size()).unwrap_or(usize::MAX);
-        let has_more = rows.len() > size;
-        rows.truncate(size);
-        let next_cursor = rows.last().filter(|_| has_more).map(id);
+    pub fn from_rows(rows: Vec<T>, query: &PageQuery, id: impl Fn(&T) -> i32) -> Self {
+        let (rows, next_cursor) = split_page(rows, query.page_size(), id);
         Self { rows, next_cursor }
     }
 }

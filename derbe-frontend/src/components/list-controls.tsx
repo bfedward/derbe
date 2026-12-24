@@ -6,13 +6,15 @@ export function ListSearch({
   value,
   onChange,
   label,
+  className = "mb-4 max-w-sm",
 }: {
   value: string;
   onChange: (value: string) => void;
   label: string;
+  className?: string;
 }) {
   return (
-    <div className="relative mb-4 max-w-sm">
+    <div className={`relative ${className}`}>
       <Search
         aria-hidden
         className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
@@ -30,7 +32,7 @@ export function ListSearch({
 }
 
 /** Previous and Next under a paged table. Hidden when everything fits on one page. */
-export function PageControls({
+export function PageControls<C>({
   pageNumber,
   hasPrevious,
   nextCursor,
@@ -40,11 +42,10 @@ export function PageControls({
 }: {
   pageNumber: number;
   hasPrevious: boolean;
-  nextCursor: number | null;
-  /** The next page is loading: following a cursor now would skip or repeat rows. */
+  nextCursor: C | null;
   isLoading: boolean;
   onPrevious: () => void;
-  onNext: (cursor: number) => void;
+  onNext: (cursor: C) => void;
 }) {
   if (!hasPrevious && nextCursor === null) return null;
   return (

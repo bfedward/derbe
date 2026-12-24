@@ -24,6 +24,9 @@ import { derbeKeys } from "@/query-keys";
 import type { AttachmentResponse } from "./bindings/AttachmentResponse";
 import type { CurrentUser } from "./bindings/CurrentUser";
 import type { DivisionCreate } from "./bindings/DivisionCreate";
+import type { EmployeePage } from "./bindings/EmployeePage";
+import type { EmployeePageQuery } from "./bindings/EmployeePageQuery";
+import type { EmployeeSummary } from "./bindings/EmployeeSummary";
 import type { LeaveRequestDetailsResponse } from "./bindings/LeaveRequestDetailsResponse";
 import type { LocationCreate } from "./bindings/LocationCreate";
 import type { SetPasswordRequest } from "./bindings/SetPasswordRequest";
@@ -192,8 +195,25 @@ export function getCurrentUser() {
   return request<CurrentUser>(API_PATHS.me);
 }
 
+export function getEmployeesPage(query: EmployeePageQuery, signal?: AbortSignal) {
+  return request<EmployeePage>(employeesPagePath(query), { signal });
+}
+
+/** A filter with several values repeats its parameter: `location_id=7&location_id=9`. */
+function employeesPagePath(query: EmployeePageQuery) {
+  const params = new URLSearchParams();
+  if (query.after !== null) params.set("after", query.after);
+  if (query.limit !== null) params.set("limit", String(query.limit));
+  if (query.search) params.set("search", query.search);
+  for (const id of query.division_id) params.append("division_id", String(id));
+  for (const id of query.location_id) params.append("location_id", String(id));
+  for (const unid of query.manager_unid) params.append("manager_unid", unid);
+  const queryString = params.toString();
+  return queryString ? `${API_PATHS.employees}?${queryString}` : API_PATHS.employees;
+}
+
 export function getEmployees(signal?: AbortSignal) {
-  return request<EmployeeResponse[]>(API_PATHS.employees, { signal });
+  return request<EmployeeSummary[]>(`${API_PATHS.employees}/all`, { signal });
 }
 
 export function getEmployee(employee_unid: string, signal?: AbortSignal) {
@@ -334,6 +354,13 @@ export const myProfileQueryOptions = () =>
   queryOptions({
     queryKey: derbeKeys.myProfile(),
     queryFn: ({ signal }) => getMyProfile(signal),
+  });
+
+export const employeesPageQueryOptions = (query: EmployeePageQuery) =>
+  queryOptions({
+    queryKey: derbeKeys.employeesPage(query),
+    queryFn: ({ signal }) => getEmployeesPage(query, signal),
+    placeholderData: keepPreviousData,
   });
 
 export const employeesQueryOptions = () =>

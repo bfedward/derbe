@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n            SELECT unid AS employee_unid, \n                    first_name, \n                    last_name, \n                    job_title, \n                    division_id, \n                    employment_type AS \"employment_type!: EmploymentType\", \n                    location_id, \n                    manager_unid, \n                    email,\n                    role AS \"role!: EmployeeRole\",\n                    profile_picture_id\n            FROM employees\n            ORDER BY last_name\n            ",
+  "query": "\n            SELECT\n                e.unid AS employee_unid,\n                e.first_name,\n                e.last_name,\n                e.email,\n                e.job_title,\n                e.role AS \"role!: EmployeeRole\",\n                e.employment_type AS \"employment_type!: EmploymentType\",\n                e.manager_unid,\n                m.first_name || ' ' || m.last_name AS \"manager_name?\",\n                d.name AS \"division!\",\n                l.name AS \"location!\",\n                e.profile_picture_id\n            FROM employees e\n            JOIN divisions d ON d.id = e.division_id\n            JOIN locations l ON l.id = e.location_id\n            LEFT JOIN employees m ON m.unid = e.manager_unid\n            WHERE e.deleted_at IS NULL\n              AND ($1::text IS NULL OR (e.first_name || ' ' || e.last_name) ILIKE $1)\n              AND (cardinality($2::int[]) = 0 OR e.division_id = ANY($2))\n              AND (cardinality($3::int[]) = 0 OR e.location_id = ANY($3))\n              AND (cardinality($4::uuid[]) = 0 OR e.manager_unid = ANY($4))\n              AND ($5::uuid IS NULL OR (e.last_name, e.first_name, e.unid) >\n                   (SELECT last_name, first_name, unid FROM employees WHERE unid = $5))\n            ORDER BY e.last_name, e.first_name, e.unid\n            LIMIT $6\n            ",
   "describe": {
     "columns": [
       {
@@ -38,6 +38,17 @@
       },
       {
         "ordinal": 3,
+        "name": "email",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "employees",
+            "name": "email"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
         "name": "job_title",
         "type_info": "Varchar",
         "origin": {
@@ -48,18 +59,18 @@
         }
       },
       {
-        "ordinal": 4,
-        "name": "division_id",
-        "type_info": "Int4",
+        "ordinal": 5,
+        "name": "role!: EmployeeRole",
+        "type_info": "Text",
         "origin": {
           "Table": {
             "table": "employees",
-            "name": "division_id"
+            "name": "role"
           }
         }
       },
       {
-        "ordinal": 5,
+        "ordinal": 6,
         "name": "employment_type!: EmploymentType",
         "type_info": {
           "Custom": {
@@ -80,17 +91,6 @@
         }
       },
       {
-        "ordinal": 6,
-        "name": "location_id",
-        "type_info": "Int4",
-        "origin": {
-          "Table": {
-            "table": "employees",
-            "name": "location_id"
-          }
-        }
-      },
-      {
         "ordinal": 7,
         "name": "manager_unid",
         "type_info": "Uuid",
@@ -103,28 +103,34 @@
       },
       {
         "ordinal": 8,
-        "name": "email",
+        "name": "manager_name?",
         "type_info": "Text",
-        "origin": {
-          "Table": {
-            "table": "employees",
-            "name": "email"
-          }
-        }
+        "origin": "Expression"
       },
       {
         "ordinal": 9,
-        "name": "role!: EmployeeRole",
-        "type_info": "Text",
+        "name": "division!",
+        "type_info": "Varchar",
         "origin": {
           "Table": {
-            "table": "employees",
-            "name": "role"
+            "table": "divisions",
+            "name": "name"
           }
         }
       },
       {
         "ordinal": 10,
+        "name": "location!",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "locations",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 11,
         "name": "profile_picture_id",
         "type_info": "Uuid",
         "origin": {
@@ -136,7 +142,14 @@
       }
     ],
     "parameters": {
-      "Left": []
+      "Left": [
+        "Text",
+        "Int4Array",
+        "Int4Array",
+        "UuidArray",
+        "Uuid",
+        "Int8"
+      ]
     },
     "nullable": [
       false,
@@ -147,10 +160,11 @@
       false,
       false,
       true,
+      null,
       false,
       false,
       true
     ]
   },
-  "hash": "d5cbdfe53ef54c9f8a30966060a5e402c73e0734880673d60a5b7eb9aba0e633"
+  "hash": "4ec69061f83d4151a8be5978a3ea70aaad2a097736b93c0f0d6dba3b633efd56"
 }

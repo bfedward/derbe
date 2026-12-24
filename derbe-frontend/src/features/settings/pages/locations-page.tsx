@@ -20,7 +20,9 @@ import { ROUTES } from "@/routes";
 
 export function LocationsPage() {
   const list = usePagedList();
-  const query = useQuery(locationsPageQueryOptions(list.pageQuery));
+  const query = useQuery(
+    locationsPageQueryOptions({ search: list.searchTerm, after: list.after }),
+  );
   const { data: currentUser } = useQuery(currentUserQueryOptions());
   return (
     <>

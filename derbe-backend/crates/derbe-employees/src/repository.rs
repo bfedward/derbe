@@ -3,8 +3,10 @@ use derbe_core::state::AppState;
 use sqlx::PgConnection;
 use uuid::Uuid;
 
-use crate::dto::request::{EmployeeCreate, EmployeeUpdate};
-use crate::dto::response::{DirectoryEntry, EmployeeProfileResponse, EmployeeResponse};
+use crate::dto::request::{EmployeeCreate, EmployeePageQuery, EmployeeUpdate};
+use crate::dto::response::{
+    DirectoryEntry, EmployeeProfileResponse, EmployeeResponse, EmployeeRow, EmployeeSummary,
+};
 
 use crate::model::EmploymentType;
 use derbe_core::model::{EmployeeAccess, EmployeeRole};
@@ -82,24 +84,70 @@ pub async fn get_profile(unid: Uuid, ctx: &AppState) -> Result<EmployeeProfileRe
     .ok_or_else(|| AppError::EntityUnidNotFound(unid, ENTITY.to_owned()))
 }
 
-pub async fn list(ctx: &AppState) -> Result<Vec<EmployeeResponse>, AppError> {
+/// Every employee, with only what pickers and the organisation chart show.
+pub async fn summaries(ctx: &AppState) -> Result<Vec<EmployeeSummary>, AppError> {
     Ok(sqlx::query_as!(
-        EmployeeResponse,
+        EmployeeSummary,
         r#"
-            SELECT unid AS employee_unid, 
-                    first_name, 
-                    last_name, 
-                    job_title, 
-                    division_id, 
-                    employment_type AS "employment_type!: EmploymentType", 
-                    location_id, 
-                    manager_unid, 
-                    email,
-                    role AS "role!: EmployeeRole",
-                    profile_picture_id
+            SELECT unid AS employee_unid,
+                   first_name,
+                   last_name,
+                   job_title,
+                   role AS "role!: EmployeeRole",
+                   manager_unid,
+                   profile_picture_id
             FROM employees
-            ORDER BY last_name
+            ORDER BY last_name, first_name, unid
             "#
+    )
+    .fetch_all(&ctx.pool)
+    .await?)
+}
+
+/// Up to `limit` current employees, ordered by surname, first name and id, starting after
+/// the one whose unid is `after`.
+pub async fn page(
+    query: &EmployeePageQuery,
+    search: Option<&str>,
+    limit: i64,
+    ctx: &AppState,
+) -> Result<Vec<EmployeeRow>, AppError> {
+    Ok(sqlx::query_as!(
+        EmployeeRow,
+        r#"
+            SELECT
+                e.unid AS employee_unid,
+                e.first_name,
+                e.last_name,
+                e.email,
+                e.job_title,
+                e.role AS "role!: EmployeeRole",
+                e.employment_type AS "employment_type!: EmploymentType",
+                e.manager_unid,
+                m.first_name || ' ' || m.last_name AS "manager_name?",
+                d.name AS "division!",
+                l.name AS "location!",
+                e.profile_picture_id
+            FROM employees e
+            JOIN divisions d ON d.id = e.division_id
+            JOIN locations l ON l.id = e.location_id
+            LEFT JOIN employees m ON m.unid = e.manager_unid
+            WHERE e.deleted_at IS NULL
+              AND ($1::text IS NULL OR (e.first_name || ' ' || e.last_name) ILIKE $1)
+              AND (cardinality($2::int[]) = 0 OR e.division_id = ANY($2))
+              AND (cardinality($3::int[]) = 0 OR e.location_id = ANY($3))
+              AND (cardinality($4::uuid[]) = 0 OR e.manager_unid = ANY($4))
+              AND ($5::uuid IS NULL OR (e.last_name, e.first_name, e.unid) >
+                   (SELECT last_name, first_name, unid FROM employees WHERE unid = $5))
+            ORDER BY e.last_name, e.first_name, e.unid
+            LIMIT $6
+            "#,
+        search,
+        &query.division_id[..],
+        &query.location_id[..],
+        &query.manager_unid[..],
+        query.after,
+        limit
     )
     .fetch_all(&ctx.pool)
     .await?)
