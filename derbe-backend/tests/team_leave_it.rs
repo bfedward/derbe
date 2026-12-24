@@ -23,10 +23,9 @@ async fn team_leave_rows(client: &Client, app: &TestApp) -> Vec<(String, i64)> {
     let response = get_team_leave(client, app).await;
     assert_eq!(response.status(), StatusCode::OK);
 
-    get_response_body_as_json(response)
-        .await
+    get_response_body_as_json(response).await["rows"]
         .as_array()
-        .expect("team leave should be a JSON array")
+        .expect("team leave should have rows")
         .iter()
         .map(|row| {
             (

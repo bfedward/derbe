@@ -6,6 +6,7 @@ use axum::{
     http::StatusCode,
     response::Redirect,
 };
+use axum_extra::extract::Query;
 use derbe_core::{
     access_control::{authorize, authorize_on},
     error::AppError,
@@ -13,6 +14,7 @@ use derbe_core::{
         EmployeeAccess,
         LeaveStatus::{Accepted, Cancelled, MoreInfoReq, Pending, Rejected},
     },
+    pagination::Page,
     session::AuthenticatedUser,
     state::AppState,
 };
@@ -25,7 +27,7 @@ use crate::{
     dto::{
         request::{
             AllLeaveRequest, LeaveRequestCreate, LeaveRequestStatusUpdate, LeaveRequestUpdate,
-            MyLeaveRequest,
+            MyLeavePageQuery, TeamLeavePageQuery,
         },
         response::{
             AllLeaveResponse, AttachmentResponse, LeaveRequestDetailsResponse,
@@ -39,19 +41,21 @@ use crate::{
 pub async fn get_my_leave(
     Extension(user): Extension<AuthenticatedUser>,
     State(state): State<AppState>,
-    Json(input): Json<MyLeaveRequest>,
-) -> Result<Json<Vec<MyLeaveResponse>>, AppError> {
+    Query(query): Query<MyLeavePageQuery>,
+) -> Result<Json<Page<MyLeaveResponse>>, AppError> {
     authorize(&user, LeaveRequestPermission::List)?;
-    let leaves = service::get_my_leave(user.unid, input, &state).await?;
-    Ok(Json(leaves))
+    Ok(Json(
+        service::my_leave_page(user.unid, &query, &state).await?,
+    ))
 }
 
 pub async fn get_team_leave(
     Extension(user): Extension<AuthenticatedUser>,
     State(state): State<AppState>,
-) -> Result<Json<Vec<TeamLeaveResponse>>, AppError> {
+    Query(query): Query<TeamLeavePageQuery>,
+) -> Result<Json<Page<TeamLeaveResponse>>, AppError> {
     authorize(&user, LeaveRequestPermission::ListTeam)?;
-    Ok(Json(service::get_team_leave(&user, &state).await?))
+    Ok(Json(service::team_leave_page(&user, &query, &state).await?))
 }
 
 pub async fn get_all_leave(

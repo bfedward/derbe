@@ -1,6 +1,8 @@
+use chrono::NaiveDate;
 use derbe_core::{
     error::AppError,
     model::{EmployeeRole, LeaveStatus},
+    pagination::{Page, clamp_page_size, split_page},
     session::AuthenticatedUser,
     state::AppState,
 };
@@ -22,7 +24,7 @@ use crate::{
     dto::{
         request::{
             AllLeaveRequest, LeaveRequestCreate, LeaveRequestStatusUpdate, LeaveRequestUpdate,
-            LeaveRequestValues, MyLeaveRequest,
+            LeaveRequestValues, MyLeavePageQuery, MyLeaveRequest, TeamLeavePageQuery,
         },
         response::{AllLeaveResponse, AttachmentResponse, MyLeaveResponse, TeamLeaveResponse},
     },
@@ -143,17 +145,68 @@ pub async fn get_my_leave(
     repository::get_my_leave(employee_unid, my_leave_request, ctx).await
 }
 
+/// Whose pending requests a user may decide: everyone's for an admin (`None`), a manager's
+/// own reports.
+fn team_scope(user: &AuthenticatedUser) -> Result<Option<Uuid>, AppError> {
+    match user.role {
+        EmployeeRole::Admin => Ok(None),
+        EmployeeRole::Manager => Ok(Some(user.unid)),
+        // The handler's permission check already rejects these. This is a second guard.
+        EmployeeRole::RegularUser | EmployeeRole::Demo => Err(AppError::Forbidden),
+    }
+}
+
 pub async fn get_team_leave(
     user: &AuthenticatedUser,
     ctx: &AppState,
 ) -> Result<Vec<TeamLeaveResponse>, AppError> {
-    let manager_unid = match user.role {
-        EmployeeRole::Admin => None,
-        EmployeeRole::Manager => Some(user.unid),
-        // The handler's permission check already rejects these. This is a second guard.
-        EmployeeRole::RegularUser | EmployeeRole::Demo => return Err(AppError::Forbidden),
-    };
-    repository::get_team_leave(manager_unid, ctx).await
+    repository::get_team_leave(team_scope(user)?, ctx).await
+}
+
+/// Either date may be left out, but a range can't end before it starts.
+fn check_dates(from: Option<NaiveDate>, to: Option<NaiveDate>) -> Result<(), AppError> {
+    if let (Some(from), Some(to)) = (from, to)
+        && from > to
+    {
+        return Err(AppError::ValidationFailed(
+            "The from date must be on or before the to date.".to_owned(),
+        ));
+    }
+    Ok(())
+}
+
+pub async fn my_leave_page(
+    employee_unid: Uuid,
+    query: &MyLeavePageQuery,
+    ctx: &AppState,
+) -> Result<Page<MyLeaveResponse>, AppError> {
+    check_dates(query.date_from, query.date_to)?;
+    let page_size = clamp_page_size(query.limit);
+    let statuses = (!query.status.is_empty()).then(|| query.status.clone());
+    let rows = repository::get_my_leave_page(
+        employee_unid,
+        statuses,
+        query,
+        i64::from(page_size) + 1,
+        ctx,
+    )
+    .await?;
+    let (rows, next_cursor) = split_page(rows, page_size, |row| row.leave_request_id);
+    Ok(Page { rows, next_cursor })
+}
+
+pub async fn team_leave_page(
+    user: &AuthenticatedUser,
+    query: &TeamLeavePageQuery,
+    ctx: &AppState,
+) -> Result<Page<TeamLeaveResponse>, AppError> {
+    check_dates(query.date_from, query.date_to)?;
+    let page_size = clamp_page_size(query.limit);
+    let rows =
+        repository::get_team_leave_page(team_scope(user)?, query, i64::from(page_size) + 1, ctx)
+            .await?;
+    let (rows, next_cursor) = split_page(rows, page_size, |row| row.leave_request_id);
+    Ok(Page { rows, next_cursor })
 }
 
 pub async fn get_all_leave(

@@ -1019,6 +1019,7 @@ name = "derbe-leave_requests"
 version = "0.2.0"
 dependencies = [
  "axum",
+ "axum-extra",
  "chrono",
  "derbe-core",
  "derbe-email",

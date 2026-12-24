@@ -20,7 +20,7 @@ use derbe_leave_requests::{
     dto::{
         request::{
             AllLeaveRequest, LeaveRequestCreate, LeaveRequestStatusUpdate, LeaveRequestUpdate,
-            LeaveRequestValues, MyLeaveRequest,
+            LeaveRequestValues, MyLeavePageQuery, MyLeaveRequest, TeamLeavePageQuery,
         },
         response::{
             AllLeaveInnerResponse, AllLeaveResponse, AttachmentResponse,
@@ -66,7 +66,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     AttachmentResponse::export_all(&config)?;
     AllLeaveRequest::export_all(&config)?;
     MyLeaveRequest::export_all(&config)?;
+    MyLeavePageQuery::export_all(&config)?;
     TeamLeaveResponse::export_all(&config)?;
+    TeamLeavePageQuery::export_all(&config)?;
     LeaveRequestStatusUpdate::export_all(&config)?;
     DivisionResponse::export_all(&config)?;
     EmployeeResponse::export_all(&config)?;

@@ -85,7 +85,7 @@ pub fn router() -> Router<AppState> {
             get(leave_request_handlers::open_attachment)
                 .delete(leave_request_handlers::remove_attachment),
         )
-        .route("/myLeave", post(leave_request_handlers::get_my_leave))
+        .route("/myLeave", get(leave_request_handlers::get_my_leave))
         .route("/teamLeave", get(leave_request_handlers::get_team_leave))
         .route("/allLeave", post(leave_request_handlers::get_all_leave))
         .route("/agent/messages", post(agent_handlers::send_message))

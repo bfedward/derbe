@@ -114,6 +114,33 @@ pub struct MyLeaveRequest {
     pub date_to: NaiveDate,
 }
 
+/// One page of My Leave. Leave that overlaps the dates is included: with only `date_from`,
+/// leave ending on or after it; with only `date_to`, leave starting on or before it.
+#[derive(Debug, Default, Deserialize, TS)]
+#[ts(export)]
+pub struct MyLeavePageQuery {
+    /// The `next_cursor` of the previous page.
+    pub after: Option<i32>,
+    /// Rows per page: 20 if left out, kept between 1 and 100.
+    pub limit: Option<u32>,
+    pub date_from: Option<NaiveDate>,
+    pub date_to: Option<NaiveDate>,
+    /// Any of these statuses, or all if empty. Repeat for more than one:
+    /// `status=Pending&status=Accepted`.
+    #[serde(default)]
+    pub status: Vec<LeaveStatus>,
+}
+
+/// One page of Team Leave, with the same date rule as My Leave.
+#[derive(Debug, Default, Deserialize, TS)]
+#[ts(export)]
+pub struct TeamLeavePageQuery {
+    pub after: Option<i32>,
+    pub limit: Option<u32>,
+    pub date_from: Option<NaiveDate>,
+    pub date_to: Option<NaiveDate>,
+}
+
 #[cfg(test)]
 mod tests {
     use super::LeaveRequestValues;

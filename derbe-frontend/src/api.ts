@@ -15,7 +15,6 @@ import type { LeaveRequestUpdate } from "@/bindings/LeaveRequestUpdate";
 import type { LeaveTypeCreate } from "@/bindings/LeaveTypeCreate";
 import type { LeaveTypeResponse } from "@/bindings/LeaveTypeResponse";
 import type { LocationResponse } from "@/bindings/LocationResponse";
-import type { MyLeaveRequest } from "@/bindings/MyLeaveRequest";
 import type { MyLeaveResponse } from "@/bindings/MyLeaveResponse";
 import type { Page } from "@/bindings/Page";
 import type { PageQuery } from "@/bindings/PageQuery";
@@ -29,7 +28,9 @@ import type { EmployeePageQuery } from "./bindings/EmployeePageQuery";
 import type { EmployeeSummary } from "./bindings/EmployeeSummary";
 import type { LeaveRequestDetailsResponse } from "./bindings/LeaveRequestDetailsResponse";
 import type { LocationCreate } from "./bindings/LocationCreate";
+import type { MyLeavePageQuery } from "./bindings/MyLeavePageQuery";
 import type { SetPasswordRequest } from "./bindings/SetPasswordRequest";
+import type { TeamLeavePageQuery } from "./bindings/TeamLeavePageQuery";
 import type { TeamLeaveResponse } from "./bindings/TeamLeaveResponse";
 
 const API_DEFAULT_BASE_URL = "http://localhost:8001";
@@ -146,6 +147,22 @@ function postJson<T>(path: string, body?: unknown, signal?: AbortSignal): Promis
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     signal,
   });
+}
+
+type QueryValue = string | number | null | undefined | readonly (string | number)[];
+
+/** `path?key=value&…`, leaving out empty values and repeating a key for each array item. */
+function pathWithQuery(path: string, values: Record<string, QueryValue>) {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(values)) {
+    if (Array.isArray(value)) {
+      for (const item of value) params.append(key, String(item));
+    } else if (value !== null && value !== undefined && value !== "") {
+      params.set(key, String(value));
+    }
+  }
+  const queryString = params.toString();
+  return queryString ? `${path}?${queryString}` : path;
 }
 
 function putJson<T>(path: string, body: unknown, signal?: AbortSignal): Promise<T> {
@@ -277,22 +294,20 @@ export function createLeaveType(input: LeaveTypeCreate) {
   return postJson<LeaveTypeResponse>(API_PATHS.leaveTypes, input);
 }
 
-export function getMyLeave(year: number, signal?: AbortSignal) {
-  const input: MyLeaveRequest = {
-    leave_type_ids: null,
-    leave_statuses: null,
-    date_from: `${year}-01-01`,
-    date_to: `${year}-12-31`,
-  };
-  return postJson<MyLeaveResponse[]>(API_PATHS.myLeave, input, signal);
+export function getMyLeavePage(query: MyLeavePageQuery, signal?: AbortSignal) {
+  return request<Page<MyLeaveResponse>>(pathWithQuery(API_PATHS.myLeave, query), {
+    signal,
+  });
 }
 
 export function getAllLeave(input: AllLeaveRequest, signal?: AbortSignal) {
   return postJson<AllLeaveResponse[]>(API_PATHS.allLeave, input, signal);
 }
 
-export function getTeamLeave(signal?: AbortSignal) {
-  return request<TeamLeaveResponse[]>(API_PATHS.teamLeave, { signal });
+export function getTeamLeavePage(query: TeamLeavePageQuery, signal?: AbortSignal) {
+  return request<Page<TeamLeaveResponse>>(pathWithQuery(API_PATHS.teamLeave, query), {
+    signal,
+  });
 }
 
 export function getLeaveRequest(id: number, signal?: AbortSignal) {
@@ -424,10 +439,11 @@ export const leaveTypeQueryOptions = (id: number) =>
     queryFn: ({ signal }) => getLeaveType(id, signal),
   });
 
-export const myLeaveQueryOptions = (year: number) =>
+export const myLeavePageQueryOptions = (query: MyLeavePageQuery) =>
   queryOptions({
-    queryKey: derbeKeys.myLeave(year),
-    queryFn: ({ signal }) => getMyLeave(year, signal),
+    queryKey: derbeKeys.myLeavePage(query),
+    queryFn: ({ signal }) => getMyLeavePage(query, signal),
+    placeholderData: keepPreviousData,
   });
 
 export const allLeaveQueryOptions = (year: number, month: number) => {
@@ -438,10 +454,11 @@ export const allLeaveQueryOptions = (year: number, month: number) => {
   });
 };
 
-export const teamLeaveQueryOptions = () =>
+export const teamLeavePageQueryOptions = (query: TeamLeavePageQuery) =>
   queryOptions({
-    queryKey: derbeKeys.teamLeave(),
-    queryFn: ({ signal }) => getTeamLeave(signal),
+    queryKey: derbeKeys.teamLeavePage(query),
+    queryFn: ({ signal }) => getTeamLeavePage(query, signal),
+    placeholderData: keepPreviousData,
   });
 
 export const leaveRequestQueryOptions = (id: number) =>
