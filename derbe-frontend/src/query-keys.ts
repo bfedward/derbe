@@ -2,6 +2,7 @@ import type { EmployeePageQuery } from "@/bindings/EmployeePageQuery";
 import type { MyLeavePageQuery } from "@/bindings/MyLeavePageQuery";
 import type { PageQuery } from "@/bindings/PageQuery";
 import type { TeamLeavePageQuery } from "@/bindings/TeamLeavePageQuery";
+import type { AllLeaveFilters } from "./api";
 
 export const derbeKeys = {
   all: ["derbe"] as const,
@@ -26,7 +27,7 @@ export const derbeKeys = {
   teamLeavePage: (query: TeamLeavePageQuery) =>
     [...derbeKeys.teamLeave(), "page", query] as const,
   allLeaveAll: () => [...derbeKeys.all, "all-leave"] as const,
-  allLeave: (year: number, month: number) =>
-    [...derbeKeys.all, "all-leave", year, month] as const,
+  allLeave: (year: number, month: number, filters: AllLeaveFilters) =>
+    [...derbeKeys.allLeaveAll(), year, month, filters] as const,
   leaveRequest: (id: number) => [...derbeKeys.all, "leave-request", id] as const,
 };

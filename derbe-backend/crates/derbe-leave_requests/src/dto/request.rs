@@ -103,6 +103,12 @@ pub struct LeaveRequestStatusUpdate {
 pub struct AllLeaveRequest {
     pub date_from: NaiveDate,
     pub date_to: NaiveDate,
+    /// Only employees in any of these divisions, or every division if empty.
+    #[serde(default)]
+    pub division_ids: Vec<i32>,
+    /// Only employees at any of these locations, or every location if empty.
+    #[serde(default)]
+    pub location_ids: Vec<i32>,
 }
 
 #[derive(Debug, Deserialize, TS)]

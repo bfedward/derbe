@@ -341,9 +341,10 @@ pub async fn add_attachment(
         let request = repository::get_for_update(&mut tx, id).await?;
         ensure_attachments_can_change(request.leave_status)?;
         if repository::count_attachments(&mut tx, id).await? >= attachment::MAX_PER_REQUEST {
-            return Err(AppError::ValidationFailed(
-                "A leave request can have up to 5 attachments.".to_owned(),
-            ));
+            return Err(AppError::ValidationFailed(format!(
+                "A leave request can have up to {} attachments.",
+                attachment::MAX_PER_REQUEST
+            )));
         }
         media_repository::insert(
             &mut tx,

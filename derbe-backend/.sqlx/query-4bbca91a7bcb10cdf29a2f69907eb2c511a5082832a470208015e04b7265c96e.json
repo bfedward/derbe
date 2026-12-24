@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n            SELECT\n                e.unid AS employee_unid,\n                e.first_name || ' ' || e.last_name AS \"employee_name!\",\n                lr.date_from,\n                lr.date_to,\n                lr.first_day_half,\n                lr.last_day_half,\n                lt.colour\n            FROM leave_requests lr\n            JOIN employees e ON lr.employee_unid = e.unid\n            JOIN leave_types lt ON lr.leave_type_id = lt.id\n            WHERE lr.leave_status = 'Accepted'\n              AND e.deleted_at IS NULL\n              AND lr.date_from <= $2\n              AND lr.date_to >= $1\n            -- e.unid separates people with the same name and keeps each person's rows together.\n            ORDER BY e.last_name, e.first_name, e.unid, lr.date_from DESC\n            ",
+  "query": "\n            SELECT\n                e.unid AS employee_unid,\n                e.first_name || ' ' || e.last_name AS \"employee_name!\",\n                lr.date_from,\n                lr.date_to,\n                lr.first_day_half,\n                lr.last_day_half,\n                lt.colour\n            FROM leave_requests lr\n            JOIN employees e ON lr.employee_unid = e.unid\n            JOIN leave_types lt ON lr.leave_type_id = lt.id\n            WHERE lr.leave_status = 'Accepted'\n              AND e.deleted_at IS NULL\n              AND lr.date_from <= $2\n              AND lr.date_to >= $1\n              AND (cardinality($3::int[]) = 0 OR e.division_id = ANY($3))\n              AND (cardinality($4::int[]) = 0 OR e.location_id = ANY($4))\n            -- e.unid separates people with the same name and keeps each person's rows together.\n            ORDER BY e.last_name, e.first_name, e.unid, lr.date_from DESC\n            ",
   "describe": {
     "columns": [
       {
@@ -79,7 +79,9 @@
     "parameters": {
       "Left": [
         "Date",
-        "Date"
+        "Date",
+        "Int4Array",
+        "Int4Array"
       ]
     },
     "nullable": [
@@ -92,5 +94,5 @@
       false
     ]
   },
-  "hash": "329794858ddb3360ece3f3a923461d5847833d4904201fd83b29beec005838cb"
+  "hash": "4bbca91a7bcb10cdf29a2f69907eb2c511a5082832a470208015e04b7265c96e"
 }

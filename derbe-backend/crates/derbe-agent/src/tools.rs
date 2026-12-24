@@ -140,6 +140,8 @@ async fn company_absences(
         AllLeaveRequest {
             date_from: range.date_from,
             date_to: range.date_to,
+            division_ids: Vec::new(),
+            location_ids: Vec::new(),
         },
         state,
     )

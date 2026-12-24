@@ -516,11 +516,15 @@ pub async fn get_all_leave(
               AND e.deleted_at IS NULL
               AND lr.date_from <= $2
               AND lr.date_to >= $1
+              AND (cardinality($3::int[]) = 0 OR e.division_id = ANY($3))
+              AND (cardinality($4::int[]) = 0 OR e.location_id = ANY($4))
             -- e.unid separates people with the same name and keeps each person's rows together.
             ORDER BY e.last_name, e.first_name, e.unid, lr.date_from DESC
             "#,
         all_leave_request.date_from,
-        all_leave_request.date_to
+        all_leave_request.date_to,
+        &all_leave_request.division_ids,
+        &all_leave_request.location_ids
     )
     .fetch_all(&ctx.pool)
     .await?;

@@ -6,9 +6,11 @@ use derbe_core::model::EmployeeRole::{Admin, Manager, RegularUser};
 use reqwest::{Client, StatusCode};
 use serde_json::Value;
 use test_helpers::{
-    SeededUser, TestApp, cleanup_test_app, create_division, create_location,
-    get_response_body_as_json, login_as, seed_employee, spawn_app,
+    TestApp, cleanup_test_app, create_division, create_location, get_response_body_as_json,
+    login_as, seed_employee, spawn_app,
 };
+
+use crate::test_helpers::{id, place};
 
 mod test_helpers;
 
@@ -39,21 +41,6 @@ async fn employees(
         .collect();
     let cursor = body["next_cursor"].as_str().map(str::to_owned);
     (names, cursor, body)
-}
-
-fn id(entity: &Value) -> i32 {
-    i32::try_from(entity["id"].as_i64().unwrap()).unwrap()
-}
-
-/// `seed_employee` puts everyone in the seeded division and location.
-async fn place(app: &TestApp, employee: &SeededUser, division: &Value, location: &Value) {
-    sqlx::query("UPDATE employees SET division_id = $1, location_id = $2 WHERE unid = $3")
-        .bind(id(division))
-        .bind(id(location))
-        .bind(employee.unid)
-        .execute(&app.ctx.pool)
-        .await
-        .unwrap();
 }
 
 #[tokio::test]

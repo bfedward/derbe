@@ -38,6 +38,8 @@ use crate::{
     service,
 };
 
+const MAX_ALL_LEAVE_DAYS: i64 = 30;
+
 pub async fn get_my_leave(
     Extension(user): Extension<AuthenticatedUser>,
     State(state): State<AppState>,
@@ -64,8 +66,13 @@ pub async fn get_all_leave(
     Json(input): Json<AllLeaveRequest>,
 ) -> Result<Json<Vec<AllLeaveResponse>>, AppError> {
     authorize(&user, LeaveRequestPermission::List)?;
-    let leaves = service::get_all_leave(input, &state).await?;
-    Ok(Json(leaves))
+    let days = (input.date_to - input.date_from).num_days();
+    if !(0..=MAX_ALL_LEAVE_DAYS).contains(&days) {
+        return Err(AppError::ValidationFailed(
+            "The range must be one month at most, and end on or after it starts.".to_owned(),
+        ));
+    }
+    Ok(Json(service::get_all_leave(input, &state).await?))
 }
 
 pub async fn get_leave_request(

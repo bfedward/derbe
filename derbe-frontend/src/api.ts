@@ -446,11 +446,27 @@ export const myLeavePageQueryOptions = (query: MyLeavePageQuery) =>
     placeholderData: keepPreviousData,
   });
 
-export const allLeaveQueryOptions = (year: number, month: number) => {
-  const dateRange = dateRangeIso(year, month);
+export interface AllLeaveFilters {
+  divisionIds: number[];
+  locationIds: number[];
+}
+
+export const NO_ALL_LEAVE_FILTERS: AllLeaveFilters = { divisionIds: [], locationIds: [] };
+
+export const allLeaveQueryOptions = (
+  year: number,
+  month: number,
+  filters: AllLeaveFilters,
+) => {
+  const input: AllLeaveRequest = {
+    ...dateRangeIso(year, month),
+    division_ids: filters.divisionIds,
+    location_ids: filters.locationIds,
+  };
   return queryOptions({
-    queryKey: derbeKeys.allLeave(year, month),
-    queryFn: ({ signal }) => getAllLeave(dateRange, signal),
+    queryKey: derbeKeys.allLeave(year, month, filters),
+    queryFn: ({ signal }) => getAllLeave(input, signal),
+    placeholderData: keepPreviousData,
   });
 };
 

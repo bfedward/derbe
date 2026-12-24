@@ -80,6 +80,8 @@ pub async fn reply(
         AllLeaveRequest {
             date_from: today,
             date_to: window_end,
+            division_ids: Vec::new(),
+            location_ids: Vec::new(),
         },
         state,
     )

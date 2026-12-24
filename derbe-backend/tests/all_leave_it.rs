@@ -3,12 +3,14 @@
 
 use derbe_core::model::EmployeeRole::{Admin, RegularUser};
 use reqwest::{Client, StatusCode};
-use serde_json::json;
+use serde_json::{Value, json};
 use test_helpers::{
     TestApp, accepted_leave, cleanup_test_app, create_leave_type, get_response_body_as_json,
     leave_request, login_as, seed_employee, spawn_app,
 };
 use uuid::Uuid;
+
+use crate::test_helpers::{create_division, create_location, place};
 
 mod test_helpers;
 
@@ -100,6 +102,50 @@ async fn rename(app: &TestApp, unid: Uuid, first_name: &str, last_name: &str) {
         .execute(&app.ctx.pool)
         .await
         .expect("Failed to rename the employee");
+}
+
+/// The first names of everyone with leave in June 2030, with the given filters.
+async fn names_in_june(
+    app: &TestApp,
+    client: &Client,
+    division_ids: Value,
+    location_ids: Value,
+) -> Vec<String> {
+    let response = client
+        .post(format!("{}/allLeave", app.address))
+        .json(&json!({
+            "date_from": "2030-06-01",
+            "date_to": "2030-06-30",
+            "division_ids": division_ids,
+            "location_ids": location_ids,
+        }))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    get_response_body_as_json(response)
+        .await
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|employee| employee["employee_name"].as_str().unwrap().to_owned())
+        .collect()
+}
+
+/// The status of `POST /allLeave` for the range.
+async fn all_leave_status(
+    app: &TestApp,
+    client: &Client,
+    date_from: &str,
+    date_to: &str,
+) -> StatusCode {
+    client
+        .post(format!("{}/allLeave", app.address))
+        .json(&json!({ "date_from": date_from, "date_to": date_to }))
+        .send()
+        .await
+        .unwrap()
+        .status()
 }
 
 #[tokio::test]
@@ -303,6 +349,98 @@ async fn leave_of_deleted_employees_is_left_out() {
         all_leave(&app, &admin, "2030-06-01", "2030-06-30").await,
         vec![leave("Staying Testerson", "2030-06-03", "2030-06-04")]
     );
+
+    cleanup_test_app(app).await;
+}
+
+#[tokio::test]
+async fn all_leave_filters_by_any_of_the_divisions_and_locations() {
+    let app = spawn_app().await;
+    let (_admin, admin) = login_as(&app, Admin).await;
+    let leave_type = create_leave_type("Annual", &admin, &app).await;
+    let sales = create_division("Sales", &admin, &app).await;
+    let support = create_division("Support", &admin, &app).await;
+    let paris = create_location("Paris", &admin, &app).await;
+    let rome = create_location("Rome", &admin, &app).await;
+
+    for (name, division, location) in [
+        ("Ana", &sales, &paris),
+        ("Bo", &sales, &rome),
+        ("Cy", &support, &rome),
+    ] {
+        let employee = seed_employee(&app, name, RegularUser, None).await;
+        place(&app, &employee, division, location).await;
+        accepted_leave(
+            &app,
+            &admin,
+            employee.unid,
+            &leave_type["id"],
+            "2030-06-03",
+            "2030-06-04",
+        )
+        .await;
+    }
+    let (ana, bo, cy) = ("Ana Testerson", "Bo Testerson", "Cy Testerson");
+
+    assert_eq!(
+        names_in_june(&app, &admin, json!([]), json!([])).await,
+        [ana, bo, cy]
+    );
+    assert_eq!(
+        names_in_june(&app, &admin, json!([sales["id"]]), json!([])).await,
+        [ana, bo]
+    );
+    assert_eq!(
+        names_in_june(&app, &admin, json!([]), json!([rome["id"]])).await,
+        [bo, cy]
+    );
+    assert_eq!(
+        names_in_june(
+            &app,
+            &admin,
+            json!([sales["id"], support["id"]]),
+            json!([paris["id"]])
+        )
+        .await,
+        [ana]
+    );
+    assert_eq!(
+        names_in_june(&app, &admin, json!([support["id"]]), json!([paris["id"]])).await,
+        Vec::<String>::new()
+    );
+
+    cleanup_test_app(app).await;
+}
+
+#[tokio::test]
+async fn all_leave_accepts_at_most_a_month_that_ends_on_or_after_it_starts() {
+    let app = spawn_app().await;
+    let (_admin, admin) = login_as(&app, Admin).await;
+
+    for (from, to) in [
+        ("2030-05-01", "2030-05-31"), // a 31-day month: the longest allowed
+        ("2030-02-01", "2030-02-28"), // the shortest month
+        ("2030-05-15", "2030-05-15"), // a single day
+    ] {
+        assert_eq!(
+            all_leave_status(&app, &admin, from, to).await,
+            StatusCode::OK,
+            "{from} to {to}"
+        );
+    }
+
+    for (from, to) in [
+        ("2030-05-01", "2030-06-01"), // one day too long
+        ("2030-05-01", "2030-06-30"), // two months
+        ("1900-01-01", "2999-12-31"), // everything
+        ("2030-05-31", "2030-05-01"), // ends before it starts
+    ] {
+        assert_eq!(
+            all_leave_status(&app, &admin, from, to).await,
+            StatusCode::BAD_REQUEST,
+            "{from} to {to}"
+        );
+    }
 
     cleanup_test_app(app).await;
 }
