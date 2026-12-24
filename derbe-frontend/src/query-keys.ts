@@ -1,9 +1,15 @@
+import type { PageQuery } from "./bindings/PageQuery";
+
 export const derbeKeys = {
   all: ["derbe"] as const,
   currentUser: () => [...derbeKeys.all, "current-user"] as const,
   employees: () => [...derbeKeys.all, "employees"] as const,
   employee: (employee_unid: string) => [...derbeKeys.employees(), employee_unid] as const,
   myProfile: () => [...derbeKeys.employees(), "me"] as const,
+  divisionsPage: (query: PageQuery) => [...derbeKeys.divisions(), "page", query] as const,
+  locationsPage: (query: PageQuery) => [...derbeKeys.locations(), "page", query] as const,
+  leaveTypesPage: (query: PageQuery) =>
+    [...derbeKeys.leaveTypes(), "page", query] as const,
   divisions: () => [...derbeKeys.all, "divisions"] as const,
   locations: () => [...derbeKeys.all, "locations"] as const,
   leaveTypes: () => [...derbeKeys.all, "leave-types"] as const,

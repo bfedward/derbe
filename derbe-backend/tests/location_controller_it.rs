@@ -104,8 +104,7 @@ async fn get_locations() {
 
     let response_text: serde_json::Value = test_helpers::get_response_body_as_json(response).await;
 
-    assert!(response_text.is_array());
-    let locations = response_text.as_array().unwrap();
+    let locations = response_text["rows"].as_array().unwrap();
 
     // The seeded admin owns one extra "Seed location", so look ours up by name.
     let created = locations

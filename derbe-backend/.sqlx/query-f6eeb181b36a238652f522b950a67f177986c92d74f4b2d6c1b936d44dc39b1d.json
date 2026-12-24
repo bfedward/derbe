@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n            SELECT id, name\n            FROM locations\n            ",
+  "query": "\n            SELECT id, name\n            FROM locations\n            ORDER BY name, id\n            ",
   "describe": {
     "columns": [
       {
@@ -34,5 +34,5 @@
       false
     ]
   },
-  "hash": "5265f43524880d00a623c359b1a8446e692017f325cb3124d0746d43a4e7dd83"
+  "hash": "f6eeb181b36a238652f522b950a67f177986c92d74f4b2d6c1b936d44dc39b1d"
 }

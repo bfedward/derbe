@@ -1,4 +1,4 @@
-import { queryOptions, skipToken } from "@tanstack/react-query";
+import { keepPreviousData, queryOptions, skipToken } from "@tanstack/react-query";
 import type { AgentChatRequest } from "@/bindings/AgentChatRequest";
 import type { AgentChatResponse } from "@/bindings/AgentChatResponse";
 import type { AllLeaveRequest } from "@/bindings/AllLeaveRequest";
@@ -17,6 +17,8 @@ import type { LeaveTypeResponse } from "@/bindings/LeaveTypeResponse";
 import type { LocationResponse } from "@/bindings/LocationResponse";
 import type { MyLeaveRequest } from "@/bindings/MyLeaveRequest";
 import type { MyLeaveResponse } from "@/bindings/MyLeaveResponse";
+import type { Page } from "@/bindings/Page";
+import type { PageQuery } from "@/bindings/PageQuery";
 import { dateRangeIso } from "@/lib/dates";
 import { derbeKeys } from "@/query-keys";
 import type { AttachmentResponse } from "./bindings/AttachmentResponse";
@@ -83,6 +85,16 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 
   if (response.status === 204) return undefined as T;
   return (await response.json()) as T;
+}
+
+/** `path?after=…&limit=…&search=…`, leaving out what isn't set. */
+function withPageQuery(path: string, query: PageQuery) {
+  const params = new URLSearchParams();
+  if (query.after !== undefined) params.set("after", String(query.after));
+  if (query.limit !== undefined) params.set("limit", String(query.limit));
+  if (query.search) params.set("search", query.search);
+  const queryString = params.toString();
+  return queryString ? `${path}?${queryString}` : path;
 }
 
 /** Shown when the response isn't one of Derbe's own `{ "error": "..." }` messages. */
@@ -196,24 +208,45 @@ export function updateEmployee(employee_unid: string, input: EmployeeUpdate) {
   return putJson<EmployeeResponse>(`${API_PATHS.employees}/${employee_unid}`, input);
 }
 
+/** Every division, by name: for pickers and for showing names. */
 export function getDivisions(signal?: AbortSignal) {
-  return request<DivisionResponse[]>(API_PATHS.divisions, { signal });
+  return request<DivisionResponse[]>(`${API_PATHS.divisions}/all`, { signal });
+}
+
+export function getDivisionsPage(query: PageQuery, signal?: AbortSignal) {
+  return request<Page<DivisionResponse>>(withPageQuery(API_PATHS.divisions, query), {
+    signal,
+  });
 }
 
 export function createDivision(input: DivisionCreate) {
   return postJson<DivisionResponse>(API_PATHS.divisions, input);
 }
 
+/** Every location, by name: for pickers and for showing names. */
 export function getLocations(signal?: AbortSignal) {
-  return request<LocationResponse[]>(API_PATHS.locations, { signal });
+  return request<LocationResponse[]>(`${API_PATHS.locations}/all`, { signal });
+}
+
+export function getLocationsPage(query: PageQuery, signal?: AbortSignal) {
+  return request<Page<LocationResponse>>(withPageQuery(API_PATHS.locations, query), {
+    signal,
+  });
 }
 
 export function createLocation(input: LocationCreate) {
   return postJson<LocationResponse>(API_PATHS.locations, input);
 }
 
+/** Every leave type, by name: for pickers and for showing names. */
 export function getLeaveTypes(signal?: AbortSignal) {
-  return request<LeaveTypeResponse[]>(API_PATHS.leaveTypes, { signal });
+  return request<LeaveTypeResponse[]>(`${API_PATHS.leaveTypes}/all`, { signal });
+}
+
+export function getLeaveTypesPage(query: PageQuery, signal?: AbortSignal) {
+  return request<Page<LeaveTypeResponse>>(withPageQuery(API_PATHS.leaveTypes, query), {
+    signal,
+  });
 }
 
 export function getLeaveType(id: number, signal?: AbortSignal) {
@@ -334,6 +367,28 @@ export const leaveTypesQueryOptions = () =>
   queryOptions({
     queryKey: derbeKeys.leaveTypes(),
     queryFn: ({ signal }) => getLeaveTypes(signal),
+  });
+
+// `keepPreviousData` keeps the current page on screen while the next one loads.
+export const divisionsPageQueryOptions = (query: PageQuery) =>
+  queryOptions({
+    queryKey: derbeKeys.divisionsPage(query),
+    queryFn: ({ signal }) => getDivisionsPage(query, signal),
+    placeholderData: keepPreviousData,
+  });
+
+export const locationsPageQueryOptions = (query: PageQuery) =>
+  queryOptions({
+    queryKey: derbeKeys.locationsPage(query),
+    queryFn: ({ signal }) => getLocationsPage(query, signal),
+    placeholderData: keepPreviousData,
+  });
+
+export const leaveTypesPageQueryOptions = (query: PageQuery) =>
+  queryOptions({
+    queryKey: derbeKeys.leaveTypesPage(query),
+    queryFn: ({ signal }) => getLeaveTypesPage(query, signal),
+    placeholderData: keepPreviousData,
   });
 
 export const leaveTypeQueryOptions = (id: number) =>

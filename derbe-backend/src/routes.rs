@@ -15,6 +15,7 @@ use derbe_media::handlers as media_handlers;
 
 pub fn router() -> Router<AppState> {
     Router::new()
+        .route("/divisions/all", get(division_handlers::list_all_divisions))
         .route(
             "/divisions",
             get(division_handlers::list_divisions).post(division_handlers::create_division),
@@ -45,10 +46,15 @@ pub fn router() -> Router<AppState> {
             get(media_handlers::get_profile_picture),
         )
         .route(
+            "/leaveTypes/all",
+            get(leave_type_handlers::list_all_leave_types),
+        )
+        .route(
             "/leaveTypes",
             get(leave_type_handlers::list_leave_types).post(leave_type_handlers::create_leave_type),
         )
         .route("/leaveTypes/{id}", get(leave_type_handlers::get_leave_type))
+        .route("/locations/all", get(location_handlers::list_all_locations))
         .route(
             "/locations",
             get(location_handlers::list_locations).post(location_handlers::create_location),

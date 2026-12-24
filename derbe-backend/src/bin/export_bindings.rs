@@ -1,5 +1,8 @@
 use derbe_auth::{dto::SetPasswordRequest, model::CurrentUser};
-use derbe_core::model::{EmployeeRole, LeaveStatus};
+use derbe_core::{
+    model::{EmployeeRole, LeaveStatus},
+    pagination::{Page, PageQuery},
+};
 use derbe_divisions::dto::{
     request::{DivisionCreate, DivisionUpdate},
     response::DivisionResponse,
@@ -39,6 +42,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     CurrentUser::export_all(&config)?;
     SetPasswordRequest::export_all(&config)?;
     EmployeeRole::export_all(&config)?;
+    PageQuery::export_all(&config)?;
+    Page::<LocationResponse>::export_all(&config)?; // Page is generic. LocationResponse is used here
     DivisionCreate::export_all(&config)?;
     DivisionUpdate::export_all(&config)?;
     EmployeeCreate::export_all(&config)?;

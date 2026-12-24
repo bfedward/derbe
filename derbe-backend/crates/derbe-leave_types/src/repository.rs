@@ -22,17 +22,49 @@ pub async fn get_by_id(id: i32, ctx: &AppState) -> Result<LeaveTypeResponse, App
         .await?.ok_or_else(|| AppError::EntityNotFound(id, ENTITY.to_owned()))
 }
 
+/// Every leave type, by name.
 pub async fn list(ctx: &AppState) -> Result<Vec<LeaveTypeResponse>, AppError> {
     Ok(sqlx::query_as!(
-            LeaveTypeResponse,
-            r#"
-            SELECT id, name, default_quota, colour, can_book_in_future, 
-                others_days_visibility AS "others_days_visibility: OthersDaysVisibility", default_in_leave_request, show_in_approve_days
+        LeaveTypeResponse,
+        r#"
+            SELECT id, name, default_quota, colour, can_book_in_future,
+                others_days_visibility AS "others_days_visibility: OthersDaysVisibility",
+                default_in_leave_request, show_in_approve_days
             FROM leave_types
+            ORDER BY name, id
             "#,
-        )
-        .fetch_all(&ctx.pool)
-        .await?)
+    )
+    .fetch_all(&ctx.pool)
+    .await?)
+}
+
+/// Up to `limit` leave types by name, after the one whose id is `after`, whose names match
+/// the `ILIKE` pattern `search`.
+pub async fn page(
+    search: Option<&str>,
+    after: Option<i32>,
+    limit: i64,
+    ctx: &AppState,
+) -> Result<Vec<LeaveTypeResponse>, AppError> {
+    Ok(sqlx::query_as!(
+        LeaveTypeResponse,
+        r#"
+            SELECT id, name, default_quota, colour, can_book_in_future,
+                others_days_visibility AS "others_days_visibility: OthersDaysVisibility",
+                default_in_leave_request, show_in_approve_days
+            FROM leave_types
+            WHERE ($1::text IS NULL OR name ILIKE $1)
+              AND ($2::int IS NULL OR (name, id) >
+                   (SELECT name, id FROM leave_types WHERE id = $2))
+            ORDER BY name, id
+            LIMIT $3
+            "#,
+        search,
+        after,
+        limit
+    )
+    .fetch_all(&ctx.pool)
+    .await?)
 }
 
 pub async fn create(dto: LeaveTypeCreate, ctx: &AppState) -> Result<LeaveTypeResponse, AppError> {

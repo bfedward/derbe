@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n            SELECT id, name\n            FROM divisions\n            ",
+  "query": "\n            SELECT id, name\n            FROM divisions\n            WHERE ($1::text IS NULL OR name ILIKE $1)\n              AND ($2::int IS NULL OR (name, id) >\n                   (SELECT name, id FROM divisions WHERE id = $2))\n            ORDER BY name, id\n            LIMIT $3\n            ",
   "describe": {
     "columns": [
       {
@@ -27,12 +27,16 @@
       }
     ],
     "parameters": {
-      "Left": []
+      "Left": [
+        "Text",
+        "Int4",
+        "Int8"
+      ]
     },
     "nullable": [
       false,
       false
     ]
   },
-  "hash": "ac89e113ced143dad9a365ad9f1ee717c35958737d8614bbd14cc3f9eb84adf8"
+  "hash": "4860c029e99910e79f14c561c2e9a028835f35068b1090c917fc1186a3e74e97"
 }

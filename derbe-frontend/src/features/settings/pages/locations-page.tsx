@@ -1,7 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
 import { Link } from "react-router-dom";
-import { currentUserQueryOptions, locationsQueryOptions } from "@/api";
+import { currentUserQueryOptions, locationsPageQueryOptions } from "@/api";
+import { ListSearch, PageControls } from "@/components/list-controls";
 import { PageHeading } from "@/components/page-heading";
 import { QueryMessage } from "@/components/query-message";
 import { Button } from "@/components/ui/button";
@@ -14,10 +15,12 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { usePagedList } from "@/hooks/use-paged-list";
 import { ROUTES } from "@/routes";
 
 export function LocationsPage() {
-  const query = useQuery(locationsQueryOptions());
+  const list = usePagedList();
+  const query = useQuery(locationsPageQueryOptions(list.pageQuery));
   const { data: currentUser } = useQuery(currentUserQueryOptions());
   return (
     <>
@@ -34,6 +37,11 @@ export function LocationsPage() {
           )
         }
       />
+      <ListSearch
+        value={list.search}
+        onChange={list.setSearch}
+        label="Search locations"
+      />
       {query.isPending || query.isError ? (
         <QueryMessage error={query.error} />
       ) : (
@@ -45,18 +53,30 @@ export function LocationsPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {query.data.map((location) => (
+              {query.data.rows.map((location) => (
                 <TableRow key={location.id}>
                   <TableCell className="font-medium">{location.name}</TableCell>
                 </TableRow>
               ))}
             </TableBody>
           </Table>
-          {query.data.length === 0 && (
+          {query.data.rows.length === 0 && (
             <CardContent>
-              <p className="text-sm text-muted-foreground">No locations configured.</p>
+              <p className="text-sm text-muted-foreground">
+                {list.search
+                  ? "No locations match your search."
+                  : "No locations configured."}
+              </p>
             </CardContent>
           )}
+          <PageControls
+            pageNumber={list.pageNumber}
+            hasPrevious={list.hasPrevious}
+            nextCursor={query.data.next_cursor}
+            isLoading={query.isPlaceholderData}
+            onPrevious={list.previous}
+            onNext={list.next}
+          />
         </Card>
       )}
     </>

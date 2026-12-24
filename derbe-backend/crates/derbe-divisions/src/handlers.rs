@@ -1,12 +1,15 @@
 use axum::{
     Extension, Json,
-    extract::{Path, State},
+    extract::{Path, Query, State},
     http::StatusCode,
 };
-use derbe_core::access_control::authorize;
 use derbe_core::error::AppError;
 use derbe_core::session::AuthenticatedUser;
 use derbe_core::state::AppState;
+use derbe_core::{
+    access_control::authorize,
+    pagination::{Page, PageQuery},
+};
 use validator::Validate;
 
 use crate::{
@@ -17,13 +20,23 @@ use crate::{
     },
 };
 
+/// One page of divisions, for the Divisions screen.
 pub async fn list_divisions(
+    Extension(user): Extension<AuthenticatedUser>,
+    State(state): State<AppState>,
+    Query(query): Query<PageQuery>,
+) -> Result<Json<Page<DivisionResponse>>, AppError> {
+    authorize(&user, DivisionPermission::View)?;
+    Ok(Json(service::page(&query, &state).await?))
+}
+
+/// Every division, by name, for pickers and for turning ids into names.
+pub async fn list_all_divisions(
     Extension(user): Extension<AuthenticatedUser>,
     State(state): State<AppState>,
 ) -> Result<Json<Vec<DivisionResponse>>, AppError> {
     authorize(&user, DivisionPermission::View)?;
-    let divisions = service::list(&state).await?;
-    Ok(Json(divisions))
+    Ok(Json(service::list(&state).await?))
 }
 
 pub async fn get_division(

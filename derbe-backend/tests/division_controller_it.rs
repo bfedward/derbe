@@ -105,8 +105,7 @@ async fn get_divisions() {
 
     let response_text: serde_json::Value = get_response_body_as_json(response).await;
 
-    assert!(response_text.is_array());
-    let divisions = response_text.as_array().unwrap();
+    let divisions = response_text["rows"].as_array().unwrap();
 
     // The seeded admin owns one extra "Seed division", so look ours up by name.
     let created = divisions
