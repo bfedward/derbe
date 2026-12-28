@@ -38,4 +38,5 @@ psql -v ON_ERROR_STOP=1 "$ADMIN_URL" -c "DROP DATABASE IF EXISTS \"$DB_NAME\";"
 psql -v ON_ERROR_STOP=1 "$ADMIN_URL" -c "CREATE DATABASE \"$DB_NAME\";"
 
 sqlx migrate run --source migrations
-echo "Database $DB_NAME recreated and migrated."
+psql -v ON_ERROR_STOP=1 "$DATABASE_URL" -f seeds/local_demo.sql
+echo "Database $DB_NAME recreated, migrated and seeded."

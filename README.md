@@ -232,7 +232,7 @@ Open the application in your browser:
 
 **http://localhost:4200**
 
-After migrations run, sign in with either seeded local demo account:
+After `./reset_db.sh`, sign in with either local demo account (every seeded account's password is password):
 
 | Role | Email | Password |
 |---|---|---|
