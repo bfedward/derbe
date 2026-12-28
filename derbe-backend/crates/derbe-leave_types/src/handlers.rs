@@ -1,12 +1,15 @@
 use axum::{
     Extension, Json,
-    extract::{Path, State},
+    extract::{Path, Query, State},
     http::StatusCode,
 };
-use derbe_core::access_control::authorize;
 use derbe_core::error::AppError;
 use derbe_core::session::AuthenticatedUser;
 use derbe_core::state::AppState;
+use derbe_core::{
+    access_control::authorize,
+    pagination::{Page, PageQuery},
+};
 
 use crate::{
     permission::LeaveTypePermission,
@@ -18,13 +21,23 @@ use crate::{
 
 use validator::Validate;
 
+/// One page of leave types, for the Leave Types screen.
 pub async fn list_leave_types(
+    Extension(user): Extension<AuthenticatedUser>,
+    State(state): State<AppState>,
+    Query(query): Query<PageQuery>,
+) -> Result<Json<Page<LeaveTypeResponse>>, AppError> {
+    authorize(&user, LeaveTypePermission::View)?;
+    Ok(Json(service::page(&query, &state).await?))
+}
+
+/// Every leave type, by name, for pickers and for turning ids into names.
+pub async fn list_all_leave_types(
     Extension(user): Extension<AuthenticatedUser>,
     State(state): State<AppState>,
 ) -> Result<Json<Vec<LeaveTypeResponse>>, AppError> {
     authorize(&user, LeaveTypePermission::View)?;
-    let leave_types = service::list(&state).await?;
-    Ok(Json(leave_types))
+    Ok(Json(service::list(&state).await?))
 }
 
 pub async fn get_leave_type(

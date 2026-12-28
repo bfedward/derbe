@@ -7,8 +7,7 @@ const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
 /** For the file input's `accept`: the file picker only offers these. */
 export const ACCEPTED_ATTACHMENT_TYPES = [PDF, ...IMAGE_TYPES].join(",");
 
-export const ATTACHMENT_HINT =
-  "PDFs up to 10 MB, or JPEG, PNG or WebP images up to 5 MB. Up to 5 files.";
+export const ATTACHMENT_HINT = `PDFs up to 10 MB, or JPEG, PNG or WebP images up to 5 MB. Up to ${MAX_ATTACHMENTS} files.`;
 
 /**
  * A quick check before uploading, so people find out straight away. The server checks

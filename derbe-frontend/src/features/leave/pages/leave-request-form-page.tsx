@@ -6,7 +6,7 @@ import {
   leaveTypesQueryOptions,
 } from "@/api";
 import type { CurrentUser } from "@/bindings/CurrentUser";
-import type { EmployeeResponse } from "@/bindings/EmployeeResponse";
+import type { EmployeeSummary } from "@/bindings/EmployeeSummary";
 import { QueryMessage } from "@/components/query-message";
 import { type EmployeeOption, LeaveRequestForm } from "../components/leave-request-form";
 
@@ -18,7 +18,7 @@ import { type EmployeeOption, LeaveRequestForm } from "../components/leave-reque
  */
 function requestableEmployees(
   user: CurrentUser,
-  employees: EmployeeResponse[],
+  employees: EmployeeSummary[],
 ): EmployeeOption[] {
   const others = (() => {
     switch (user.role) {

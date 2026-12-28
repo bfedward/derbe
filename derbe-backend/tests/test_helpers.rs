@@ -446,3 +446,18 @@ pub async fn outbox_rows(app: &TestApp) -> Vec<(String, String, String)> {
         .await
         .expect("Failed to read email_outbox")
 }
+
+pub fn id(entity: &Value) -> i32 {
+    i32::try_from(entity["id"].as_i64().unwrap()).unwrap()
+}
+
+/// `seed_employee` puts everyone in the seeded division and location.
+pub async fn place(app: &TestApp, employee: &SeededUser, division: &Value, location: &Value) {
+    sqlx::query("UPDATE employees SET division_id = $1, location_id = $2 WHERE unid = $3")
+        .bind(id(division))
+        .bind(id(location))
+        .bind(employee.unid)
+        .execute(&app.ctx.pool)
+        .await
+        .unwrap();
+}

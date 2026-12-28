@@ -1,12 +1,12 @@
 import { useMemo } from "react";
-import type { EmployeeResponse } from "@/bindings/EmployeeResponse";
+import type { EmployeeSummary } from "@/bindings/EmployeeSummary";
 
 export type OrganisationNode = {
-  employee: EmployeeResponse;
+  employee: EmployeeSummary;
   reports: OrganisationNode[];
 };
 
-export function useOrganisationChart(employees: EmployeeResponse[]) {
+export function useOrganisationChart(employees: EmployeeSummary[]) {
   return useMemo(() => {
     const nodes = new Map<string, OrganisationNode>();
     for (const employee of employees) {

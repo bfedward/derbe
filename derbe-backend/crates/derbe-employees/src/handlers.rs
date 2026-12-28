@@ -5,6 +5,7 @@ use axum::{
     extract::{Multipart, Path, State},
     http::StatusCode,
 };
+use axum_extra::extract::Query;
 use derbe_core::{
     access_control::{authorize, authorize_on},
     error::AppError,
@@ -18,19 +19,31 @@ use validator::Validate;
 
 use crate::{
     dto::{
-        request::{EmployeeCreate, EmployeeUpdate},
-        response::{EmployeeProfileResponse, EmployeeResponse},
+        request::{EmployeeCreate, EmployeePageQuery, EmployeeUpdate},
+        response::{EmployeePage, EmployeeProfileResponse, EmployeeResponse, EmployeeSummary},
     },
     permission::{self, EmployeePermission},
     service,
 };
 
+/// One page of the Organisation list, filtered. `axum_extra`'s `Query` reads repeated
+/// parameters, such as `location_id=7&location_id=9`, into a `Vec`.
 pub async fn list_employees(
     Extension(user): Extension<AuthenticatedUser>,
     State(state): State<AppState>,
-) -> Result<Json<Vec<EmployeeResponse>>, AppError> {
+    Query(query): Query<EmployeePageQuery>,
+) -> Result<Json<EmployeePage>, AppError> {
     authorize(&user, EmployeePermission::List)?;
-    Ok(Json(service::list(&state).await?))
+    Ok(Json(service::page(&query, &state).await?))
+}
+
+/// Every employee, for pickers and the organisation chart.
+pub async fn list_all_employees(
+    Extension(user): Extension<AuthenticatedUser>,
+    State(state): State<AppState>,
+) -> Result<Json<Vec<EmployeeSummary>>, AppError> {
+    authorize(&user, EmployeePermission::List)?;
+    Ok(Json(service::summaries(&state).await?))
 }
 
 pub async fn get_employee(

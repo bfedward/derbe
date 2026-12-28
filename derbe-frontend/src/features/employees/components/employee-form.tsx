@@ -18,6 +18,7 @@ import type { CurrentUser } from "@/bindings/CurrentUser";
 import type { DivisionResponse } from "@/bindings/DivisionResponse";
 import type { EmployeeResponse } from "@/bindings/EmployeeResponse";
 import type { EmployeeRole } from "@/bindings/EmployeeRole";
+import type { EmployeeSummary } from "@/bindings/EmployeeSummary";
 import type { LocationResponse } from "@/bindings/LocationResponse";
 import { PageHeading } from "@/components/page-heading";
 import { ErrorAlert, QueryMessage } from "@/components/query-message";
@@ -145,7 +146,7 @@ function EmployeeFormFields({
 }: {
   employee: EmployeeResponse | undefined;
   currentUser: CurrentUser;
-  employees: EmployeeResponse[];
+  employees: EmployeeSummary[];
   divisions: DivisionResponse[];
   locations: LocationResponse[];
 }) {

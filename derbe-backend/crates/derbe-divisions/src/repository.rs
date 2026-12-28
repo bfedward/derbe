@@ -21,13 +21,42 @@ pub async fn get_by_id(id: i32, ctx: &AppState) -> Result<DivisionResponse, AppE
     .ok_or_else(|| AppError::EntityNotFound(id, ENTITY.to_owned()))
 }
 
+/// Every division, by name.
 pub async fn list(ctx: &AppState) -> Result<Vec<DivisionResponse>, AppError> {
     Ok(sqlx::query_as!(
         DivisionResponse,
         r#"
             SELECT id, name
             FROM divisions
+            ORDER BY name, id
             "#,
+    )
+    .fetch_all(&ctx.pool)
+    .await?)
+}
+
+/// Up to `limit` divisions by name, after the one whose id is `after`, whose names match the
+/// `ILIKE` pattern `search`. A deleted `after` row ends the list.
+pub async fn page(
+    search: Option<&str>,
+    after: Option<i32>,
+    limit: i64,
+    ctx: &AppState,
+) -> Result<Vec<DivisionResponse>, AppError> {
+    Ok(sqlx::query_as!(
+        DivisionResponse,
+        r#"
+            SELECT id, name
+            FROM divisions
+            WHERE ($1::text IS NULL OR name ILIKE $1)
+              AND ($2::int IS NULL OR (name, id) >
+                   (SELECT name, id FROM divisions WHERE id = $2))
+            ORDER BY name, id
+            LIMIT $3
+            "#,
+        search,
+        after,
+        limit
     )
     .fetch_all(&ctx.pool)
     .await?)

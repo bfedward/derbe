@@ -1,4 +1,4 @@
-import { queryOptions, skipToken } from "@tanstack/react-query";
+import { keepPreviousData, queryOptions, skipToken } from "@tanstack/react-query";
 import type { AgentChatRequest } from "@/bindings/AgentChatRequest";
 import type { AgentChatResponse } from "@/bindings/AgentChatResponse";
 import type { AllLeaveRequest } from "@/bindings/AllLeaveRequest";
@@ -15,16 +15,22 @@ import type { LeaveRequestUpdate } from "@/bindings/LeaveRequestUpdate";
 import type { LeaveTypeCreate } from "@/bindings/LeaveTypeCreate";
 import type { LeaveTypeResponse } from "@/bindings/LeaveTypeResponse";
 import type { LocationResponse } from "@/bindings/LocationResponse";
-import type { MyLeaveRequest } from "@/bindings/MyLeaveRequest";
 import type { MyLeaveResponse } from "@/bindings/MyLeaveResponse";
+import type { Page } from "@/bindings/Page";
+import type { PageQuery } from "@/bindings/PageQuery";
 import { dateRangeIso } from "@/lib/dates";
 import { derbeKeys } from "@/query-keys";
 import type { AttachmentResponse } from "./bindings/AttachmentResponse";
 import type { CurrentUser } from "./bindings/CurrentUser";
 import type { DivisionCreate } from "./bindings/DivisionCreate";
+import type { EmployeePage } from "./bindings/EmployeePage";
+import type { EmployeePageQuery } from "./bindings/EmployeePageQuery";
+import type { EmployeeSummary } from "./bindings/EmployeeSummary";
 import type { LeaveRequestDetailsResponse } from "./bindings/LeaveRequestDetailsResponse";
 import type { LocationCreate } from "./bindings/LocationCreate";
+import type { MyLeavePageQuery } from "./bindings/MyLeavePageQuery";
 import type { SetPasswordRequest } from "./bindings/SetPasswordRequest";
+import type { TeamLeavePageQuery } from "./bindings/TeamLeavePageQuery";
 import type { TeamLeaveResponse } from "./bindings/TeamLeaveResponse";
 
 const API_DEFAULT_BASE_URL = "http://localhost:8001";
@@ -85,6 +91,16 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return (await response.json()) as T;
 }
 
+/** `path?after=…&limit=…&search=…`, leaving out what isn't set. */
+function withPageQuery(path: string, query: PageQuery) {
+  const params = new URLSearchParams();
+  if (query.after !== undefined) params.set("after", String(query.after));
+  if (query.limit !== undefined) params.set("limit", String(query.limit));
+  if (query.search) params.set("search", query.search);
+  const queryString = params.toString();
+  return queryString ? `${path}?${queryString}` : path;
+}
+
 /** Shown when the response isn't one of Derbe's own `{ "error": "..." }` messages. */
 const STATUS_MESSAGES: Record<number, string> = {
   400: "The request wasn't valid.",
@@ -131,6 +147,22 @@ function postJson<T>(path: string, body?: unknown, signal?: AbortSignal): Promis
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     signal,
   });
+}
+
+type QueryValue = string | number | null | undefined | readonly (string | number)[];
+
+/** `path?key=value&…`, leaving out empty values and repeating a key for each array item. */
+function pathWithQuery(path: string, values: Record<string, QueryValue>) {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(values)) {
+    if (Array.isArray(value)) {
+      for (const item of value) params.append(key, String(item));
+    } else if (value !== null && value !== undefined && value !== "") {
+      params.set(key, String(value));
+    }
+  }
+  const queryString = params.toString();
+  return queryString ? `${path}?${queryString}` : path;
 }
 
 function putJson<T>(path: string, body: unknown, signal?: AbortSignal): Promise<T> {
@@ -180,8 +212,25 @@ export function getCurrentUser() {
   return request<CurrentUser>(API_PATHS.me);
 }
 
+export function getEmployeesPage(query: EmployeePageQuery, signal?: AbortSignal) {
+  return request<EmployeePage>(employeesPagePath(query), { signal });
+}
+
+/** A filter with several values repeats its parameter: `location_id=7&location_id=9`. */
+function employeesPagePath(query: EmployeePageQuery) {
+  const params = new URLSearchParams();
+  if (query.after !== null) params.set("after", query.after);
+  if (query.limit !== null) params.set("limit", String(query.limit));
+  if (query.search) params.set("search", query.search);
+  for (const id of query.division_id) params.append("division_id", String(id));
+  for (const id of query.location_id) params.append("location_id", String(id));
+  for (const unid of query.manager_unid) params.append("manager_unid", unid);
+  const queryString = params.toString();
+  return queryString ? `${API_PATHS.employees}?${queryString}` : API_PATHS.employees;
+}
+
 export function getEmployees(signal?: AbortSignal) {
-  return request<EmployeeResponse[]>(API_PATHS.employees, { signal });
+  return request<EmployeeSummary[]>(`${API_PATHS.employees}/all`, { signal });
 }
 
 export function getEmployee(employee_unid: string, signal?: AbortSignal) {
@@ -196,24 +245,45 @@ export function updateEmployee(employee_unid: string, input: EmployeeUpdate) {
   return putJson<EmployeeResponse>(`${API_PATHS.employees}/${employee_unid}`, input);
 }
 
+/** Every division, by name: for pickers and for showing names. */
 export function getDivisions(signal?: AbortSignal) {
-  return request<DivisionResponse[]>(API_PATHS.divisions, { signal });
+  return request<DivisionResponse[]>(`${API_PATHS.divisions}/all`, { signal });
+}
+
+export function getDivisionsPage(query: PageQuery, signal?: AbortSignal) {
+  return request<Page<DivisionResponse>>(withPageQuery(API_PATHS.divisions, query), {
+    signal,
+  });
 }
 
 export function createDivision(input: DivisionCreate) {
   return postJson<DivisionResponse>(API_PATHS.divisions, input);
 }
 
+/** Every location, by name: for pickers and for showing names. */
 export function getLocations(signal?: AbortSignal) {
-  return request<LocationResponse[]>(API_PATHS.locations, { signal });
+  return request<LocationResponse[]>(`${API_PATHS.locations}/all`, { signal });
+}
+
+export function getLocationsPage(query: PageQuery, signal?: AbortSignal) {
+  return request<Page<LocationResponse>>(withPageQuery(API_PATHS.locations, query), {
+    signal,
+  });
 }
 
 export function createLocation(input: LocationCreate) {
   return postJson<LocationResponse>(API_PATHS.locations, input);
 }
 
+/** Every leave type, by name: for pickers and for showing names. */
 export function getLeaveTypes(signal?: AbortSignal) {
-  return request<LeaveTypeResponse[]>(API_PATHS.leaveTypes, { signal });
+  return request<LeaveTypeResponse[]>(`${API_PATHS.leaveTypes}/all`, { signal });
+}
+
+export function getLeaveTypesPage(query: PageQuery, signal?: AbortSignal) {
+  return request<Page<LeaveTypeResponse>>(withPageQuery(API_PATHS.leaveTypes, query), {
+    signal,
+  });
 }
 
 export function getLeaveType(id: number, signal?: AbortSignal) {
@@ -224,22 +294,20 @@ export function createLeaveType(input: LeaveTypeCreate) {
   return postJson<LeaveTypeResponse>(API_PATHS.leaveTypes, input);
 }
 
-export function getMyLeave(year: number, signal?: AbortSignal) {
-  const input: MyLeaveRequest = {
-    leave_type_ids: null,
-    leave_statuses: null,
-    date_from: `${year}-01-01`,
-    date_to: `${year}-12-31`,
-  };
-  return postJson<MyLeaveResponse[]>(API_PATHS.myLeave, input, signal);
+export function getMyLeavePage(query: MyLeavePageQuery, signal?: AbortSignal) {
+  return request<Page<MyLeaveResponse>>(pathWithQuery(API_PATHS.myLeave, query), {
+    signal,
+  });
 }
 
 export function getAllLeave(input: AllLeaveRequest, signal?: AbortSignal) {
   return postJson<AllLeaveResponse[]>(API_PATHS.allLeave, input, signal);
 }
 
-export function getTeamLeave(signal?: AbortSignal) {
-  return request<TeamLeaveResponse[]>(API_PATHS.teamLeave, { signal });
+export function getTeamLeavePage(query: TeamLeavePageQuery, signal?: AbortSignal) {
+  return request<Page<TeamLeaveResponse>>(pathWithQuery(API_PATHS.teamLeave, query), {
+    signal,
+  });
 }
 
 export function getLeaveRequest(id: number, signal?: AbortSignal) {
@@ -303,6 +371,13 @@ export const myProfileQueryOptions = () =>
     queryFn: ({ signal }) => getMyProfile(signal),
   });
 
+export const employeesPageQueryOptions = (query: EmployeePageQuery) =>
+  queryOptions({
+    queryKey: derbeKeys.employeesPage(query),
+    queryFn: ({ signal }) => getEmployeesPage(query, signal),
+    placeholderData: keepPreviousData,
+  });
+
 export const employeesQueryOptions = () =>
   queryOptions({
     queryKey: derbeKeys.employees(),
@@ -336,30 +411,70 @@ export const leaveTypesQueryOptions = () =>
     queryFn: ({ signal }) => getLeaveTypes(signal),
   });
 
+// `keepPreviousData` keeps the current page on screen while the next one loads.
+export const divisionsPageQueryOptions = (query: PageQuery) =>
+  queryOptions({
+    queryKey: derbeKeys.divisionsPage(query),
+    queryFn: ({ signal }) => getDivisionsPage(query, signal),
+    placeholderData: keepPreviousData,
+  });
+
+export const locationsPageQueryOptions = (query: PageQuery) =>
+  queryOptions({
+    queryKey: derbeKeys.locationsPage(query),
+    queryFn: ({ signal }) => getLocationsPage(query, signal),
+    placeholderData: keepPreviousData,
+  });
+
+export const leaveTypesPageQueryOptions = (query: PageQuery) =>
+  queryOptions({
+    queryKey: derbeKeys.leaveTypesPage(query),
+    queryFn: ({ signal }) => getLeaveTypesPage(query, signal),
+    placeholderData: keepPreviousData,
+  });
+
 export const leaveTypeQueryOptions = (id: number) =>
   queryOptions({
     queryKey: derbeKeys.leaveType(id),
     queryFn: ({ signal }) => getLeaveType(id, signal),
   });
 
-export const myLeaveQueryOptions = (year: number) =>
+export const myLeavePageQueryOptions = (query: MyLeavePageQuery) =>
   queryOptions({
-    queryKey: derbeKeys.myLeave(year),
-    queryFn: ({ signal }) => getMyLeave(year, signal),
+    queryKey: derbeKeys.myLeavePage(query),
+    queryFn: ({ signal }) => getMyLeavePage(query, signal),
+    placeholderData: keepPreviousData,
   });
 
-export const allLeaveQueryOptions = (year: number, month: number) => {
-  const dateRange = dateRangeIso(year, month);
+export interface AllLeaveFilters {
+  divisionIds: number[];
+  locationIds: number[];
+}
+
+export const NO_ALL_LEAVE_FILTERS: AllLeaveFilters = { divisionIds: [], locationIds: [] };
+
+export const allLeaveQueryOptions = (
+  year: number,
+  month: number,
+  filters: AllLeaveFilters,
+) => {
+  const input: AllLeaveRequest = {
+    ...dateRangeIso(year, month),
+    division_ids: filters.divisionIds,
+    location_ids: filters.locationIds,
+  };
   return queryOptions({
-    queryKey: derbeKeys.allLeave(year, month),
-    queryFn: ({ signal }) => getAllLeave(dateRange, signal),
+    queryKey: derbeKeys.allLeave(year, month, filters),
+    queryFn: ({ signal }) => getAllLeave(input, signal),
+    placeholderData: keepPreviousData,
   });
 };
 
-export const teamLeaveQueryOptions = () =>
+export const teamLeavePageQueryOptions = (query: TeamLeavePageQuery) =>
   queryOptions({
-    queryKey: derbeKeys.teamLeave(),
-    queryFn: ({ signal }) => getTeamLeave(signal),
+    queryKey: derbeKeys.teamLeavePage(query),
+    queryFn: ({ signal }) => getTeamLeavePage(query, signal),
+    placeholderData: keepPreviousData,
   });
 
 export const leaveRequestQueryOptions = (id: number) =>

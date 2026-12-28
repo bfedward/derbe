@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import type { EmployeeResponse } from "@/bindings/EmployeeResponse";
+import type { EmployeeSummary } from "@/bindings/EmployeeSummary";
 import {
   type OrganisationNode,
   useOrganisationChart,
@@ -10,10 +10,10 @@ import { ROLE_LABELS } from "@/features/employees/constants";
 import { ROUTES } from "@/routes";
 import { EmployeeAvatar } from "../employee-avatar";
 
-type CanOpen = (employee: EmployeeResponse) => boolean;
+type CanOpen = (employee: EmployeeSummary) => boolean;
 
 type OrganisationChartProps = {
-  employees: EmployeeResponse[];
+  employees: EmployeeSummary[];
   canOpen: CanOpen;
 };
 
@@ -22,7 +22,7 @@ function PersonCard({
   canOpen,
   reportCount,
 }: {
-  employee: EmployeeResponse;
+  employee: EmployeeSummary;
   canOpen: CanOpen;
   reportCount: number;
 }) {

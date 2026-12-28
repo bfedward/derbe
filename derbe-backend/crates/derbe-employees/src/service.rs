@@ -1,3 +1,4 @@
+use derbe_core::pagination::{clamp_page_size, like_pattern, split_page};
 use derbe_core::state::AppState;
 use derbe_core::{
     error::AppError,
@@ -6,7 +7,10 @@ use derbe_core::{
 use derbe_email::model::{EmailTemplate, EmployeeInvitePayload, PasswordResetPayload};
 use uuid::Uuid;
 
-use crate::dto::response::{DirectoryEntry, EmployeeProfileResponse};
+use crate::dto::request::EmployeePageQuery;
+use crate::dto::response::{
+    DirectoryEntry, EmployeePage, EmployeeProfileResponse, EmployeeSummary,
+};
 use crate::dto::{
     request::{EmployeeCreate, EmployeeUpdate},
     response::EmployeeResponse,
@@ -33,8 +37,16 @@ pub async fn get_access_by_id(unid: Uuid, ctx: &AppState) -> Result<EmployeeAcce
     repository::get_access_by_id(unid, ctx).await
 }
 
-pub async fn list(ctx: &AppState) -> Result<Vec<EmployeeResponse>, AppError> {
-    repository::list(ctx).await
+pub async fn summaries(ctx: &AppState) -> Result<Vec<EmployeeSummary>, AppError> {
+    repository::summaries(ctx).await
+}
+
+pub async fn page(query: &EmployeePageQuery, ctx: &AppState) -> Result<EmployeePage, AppError> {
+    let page_size = clamp_page_size(query.limit);
+    let search = like_pattern(query.search.as_deref());
+    let rows = repository::page(query, search.as_deref(), i64::from(page_size) + 1, ctx).await?;
+    let (rows, next_cursor) = split_page(rows, page_size, |row| row.employee_unid);
+    Ok(EmployeePage { rows, next_cursor })
 }
 
 pub async fn directory(ctx: &AppState) -> Result<Vec<DirectoryEntry>, AppError> {

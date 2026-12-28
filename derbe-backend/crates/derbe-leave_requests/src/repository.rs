@@ -3,7 +3,7 @@ use derbe_core::state::AppState;
 
 use crate::dto::request::{
     AllLeaveRequest, LeaveRequestCreate, LeaveRequestStatusUpdate, LeaveRequestUpdate,
-    MyLeaveRequest,
+    MyLeavePageQuery, MyLeaveRequest, TeamLeavePageQuery,
 };
 use crate::dto::response::{
     AllLeaveInnerResponse, AllLeaveResponse, AttachmentResponse, MyLeaveResponse, TeamLeaveResponse,
@@ -367,6 +367,92 @@ pub async fn get_team_leave(
     .await?)
 }
 
+/// One page of the employee's own leave, newest first. Each filter is skipped when it's
+/// `None`. The cursor row is looked up among the employee's own requests only.
+pub async fn get_my_leave_page(
+    employee_unid: Uuid,
+    statuses: Option<Vec<LeaveStatus>>,
+    query: &MyLeavePageQuery,
+    limit: i64,
+    ctx: &AppState,
+) -> Result<Vec<MyLeaveResponse>, AppError> {
+    Ok(sqlx::query_as!(
+        MyLeaveResponse,
+        r#"
+            SELECT
+                lr.id AS "leave_request_id",
+                lt.name AS "leave_type",
+                lr.leave_status AS "leave_status!: LeaveStatus",
+                lr.date_from,
+                lr.date_to,
+                lr.total_duration
+            FROM leave_requests lr
+            JOIN leave_types lt ON lr.leave_type_id = lt.id
+            WHERE lr.employee_unid = $1
+              AND ($2::valid_leave_statuses[] IS NULL OR lr.leave_status = ANY($2))
+              AND ($3::date IS NULL OR lr.date_to >= $3)
+              AND ($4::date IS NULL OR lr.date_from <= $4)
+              -- Newest first, so the next page is *earlier* in (date_from, id).
+              AND ($5::int IS NULL OR (lr.date_from, lr.id) <
+                   (SELECT date_from, id FROM leave_requests WHERE id = $5 AND employee_unid = $1))
+            ORDER BY lr.date_from DESC, lr.id DESC
+            LIMIT $6
+            "#,
+        employee_unid,
+        statuses as Option<Vec<LeaveStatus>>,
+        query.date_from,
+        query.date_to,
+        query.after,
+        limit
+    )
+    .fetch_all(&ctx.pool)
+    .await?)
+}
+
+/// One page of the pending requests in `manager_unid`'s team (everyone's when `None`),
+/// soonest first.
+pub async fn get_team_leave_page(
+    manager_unid: Option<Uuid>,
+    query: &TeamLeavePageQuery,
+    limit: i64,
+    ctx: &AppState,
+) -> Result<Vec<TeamLeaveResponse>, AppError> {
+    Ok(sqlx::query_as!(
+        TeamLeaveResponse,
+        r#"
+            SELECT
+                lr.id AS leave_request_id,
+                e.unid AS employee_unid,
+                e.first_name || ' ' || e.last_name AS "employee_name!",
+                lt.name AS leave_type,
+                lr.leave_status AS "leave_status!: LeaveStatus",
+                lr.date_from,
+                lr.date_to,
+                lr.total_duration,
+                lr.date_requested
+            FROM leave_requests lr
+            JOIN employees e ON e.unid = lr.employee_unid
+            JOIN leave_types lt ON lt.id = lr.leave_type_id
+            WHERE lr.leave_status = 'Pending'
+              AND e.deleted_at IS NULL
+              AND ($1::uuid IS NULL OR e.manager_unid = $1)
+              AND ($2::date IS NULL OR lr.date_to >= $2)
+              AND ($3::date IS NULL OR lr.date_from <= $3)
+              AND ($4::int IS NULL OR (lr.date_from, lr.id) >
+                   (SELECT date_from, id FROM leave_requests WHERE id = $4))
+            ORDER BY lr.date_from, lr.id
+            LIMIT $5
+        "#,
+        manager_unid,
+        query.date_from,
+        query.date_to,
+        query.after,
+        limit
+    )
+    .fetch_all(&ctx.pool)
+    .await?)
+}
+
 pub async fn ensure_no_accepted_leave_conflict(
     conn: &mut PgConnection,
     employee_unid: Uuid,
@@ -430,11 +516,15 @@ pub async fn get_all_leave(
               AND e.deleted_at IS NULL
               AND lr.date_from <= $2
               AND lr.date_to >= $1
+              AND (cardinality($3::int[]) = 0 OR e.division_id = ANY($3))
+              AND (cardinality($4::int[]) = 0 OR e.location_id = ANY($4))
             -- e.unid separates people with the same name and keeps each person's rows together.
             ORDER BY e.last_name, e.first_name, e.unid, lr.date_from DESC
             "#,
         all_leave_request.date_from,
-        all_leave_request.date_to
+        all_leave_request.date_to,
+        &all_leave_request.division_ids,
+        &all_leave_request.location_ids
     )
     .fetch_all(&ctx.pool)
     .await?;

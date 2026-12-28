@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n            SELECT id, name, default_quota, colour, can_book_in_future, \n                others_days_visibility AS \"others_days_visibility: OthersDaysVisibility\", default_in_leave_request, show_in_approve_days\n            FROM leave_types\n            ",
+  "query": "\n            SELECT id, name, default_quota, colour, can_book_in_future,\n                others_days_visibility AS \"others_days_visibility: OthersDaysVisibility\",\n                default_in_leave_request, show_in_approve_days\n            FROM leave_types\n            ORDER BY name, id\n            ",
   "describe": {
     "columns": [
       {
@@ -117,5 +117,5 @@
       false
     ]
   },
-  "hash": "7fd64883a1af434d69c6f0ceeab0596678c4771d8c8dcbb06986feb4d36d3193"
+  "hash": "e37d692b37fd34bbf75b2524d522815bba2f1c461311facdb8490bbcebf2f261"
 }

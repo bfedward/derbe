@@ -1,11 +1,19 @@
 import { useQuery } from "@tanstack/react-query";
+import { cn } from "cn";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import { useState } from "react";
-import { allLeaveQueryOptions } from "@/api";
+import {
+  type AllLeaveFilters,
+  allLeaveQueryOptions,
+  divisionsQueryOptions,
+  locationsQueryOptions,
+  NO_ALL_LEAVE_FILTERS,
+} from "@/api";
+import { MultiSelectFilter } from "@/components/multi-select-filter";
 import { PageHeading } from "@/components/page-heading";
 import { QueryMessage } from "@/components/query-message";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { daysInMonth, monthOffset, parseLocalDate } from "@/lib/dates";
 
 export function AllLeavePage() {
@@ -13,7 +21,13 @@ export function AllLeavePage() {
     year: new Date().getFullYear(),
     month: new Date().getMonth(),
   }));
-  const query = useQuery(allLeaveQueryOptions(currentMonth.year, currentMonth.month));
+  const [filters, setFilters] = useState<AllLeaveFilters>(NO_ALL_LEAVE_FILTERS);
+  const divisions = useQuery(divisionsQueryOptions());
+  const locations = useQuery(locationsQueryOptions());
+  const query = useQuery(
+    allLeaveQueryOptions(currentMonth.year, currentMonth.month, filters),
+  );
+  const isFiltered = filters.divisionIds.length > 0 || filters.locationIds.length > 0;
   const dayCount = daysInMonth(currentMonth.year, currentMonth.month);
   const monthLabel = new Intl.DateTimeFormat("en-GB", {
     month: "long",
@@ -51,10 +65,39 @@ export function AllLeavePage() {
           </div>
         }
       />
+      <div className="mb-4 flex flex-wrap items-center gap-2">
+        <MultiSelectFilter
+          label="Division"
+          options={(divisions.data ?? []).map((division) => ({
+            value: division.id,
+            label: division.name,
+          }))}
+          selected={filters.divisionIds}
+          onChange={(divisionIds) => setFilters({ ...filters, divisionIds })}
+        />
+        <MultiSelectFilter
+          label="Location"
+          options={(locations.data ?? []).map((location) => ({
+            value: location.id,
+            label: location.name,
+          }))}
+          selected={filters.locationIds}
+          onChange={(locationIds) => setFilters({ ...filters, locationIds })}
+        />
+        {isFiltered && (
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => setFilters(NO_ALL_LEAVE_FILTERS)}
+          >
+            Clear filters
+          </Button>
+        )}
+      </div>
       {query.isPending || query.isError ? (
         <QueryMessage error={query.error} />
       ) : (
-        <Card className="overflow-hidden">
+        <Card className={cn("overflow-hidden", query.isPlaceholderData && "opacity-60")}>
           <div className="overflow-x-auto">
             <div className="min-w-max">
               <div
@@ -122,13 +165,17 @@ export function AllLeavePage() {
                   )}
                 </div>
               ))}
-              {query.data.length === 0 && (
-                <p className="p-4 text-sm text-muted-foreground">
-                  No leave to show this month.
-                </p>
-              )}
             </div>
           </div>
+          {query.data.length === 0 && (
+            <CardContent>
+              <p className="text-sm text-muted-foreground">
+                {isFiltered
+                  ? "No leave matches these filters this month."
+                  : "No leave to show this month."}
+              </p>
+            </CardContent>
+          )}
         </Card>
       )}
     </>

@@ -5,6 +5,7 @@ edition = "2024"
 
 [dependencies]
 axum.workspace = true
+axum-extra.workspace = true
 hex.workspace = true
 pwhash.workspace = true
 tracing.workspace = true

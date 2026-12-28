@@ -103,6 +103,12 @@ pub struct LeaveRequestStatusUpdate {
 pub struct AllLeaveRequest {
     pub date_from: NaiveDate,
     pub date_to: NaiveDate,
+    /// Only employees in any of these divisions, or every division if empty.
+    #[serde(default)]
+    pub division_ids: Vec<i32>,
+    /// Only employees at any of these locations, or every location if empty.
+    #[serde(default)]
+    pub location_ids: Vec<i32>,
 }
 
 #[derive(Debug, Deserialize, TS)]
@@ -112,6 +118,33 @@ pub struct MyLeaveRequest {
     pub leave_statuses: Option<Vec<LeaveStatus>>,
     pub date_from: NaiveDate,
     pub date_to: NaiveDate,
+}
+
+/// One page of My Leave. Leave that overlaps the dates is included: with only `date_from`,
+/// leave ending on or after it; with only `date_to`, leave starting on or before it.
+#[derive(Debug, Default, Deserialize, TS)]
+#[ts(export)]
+pub struct MyLeavePageQuery {
+    /// The `next_cursor` of the previous page.
+    pub after: Option<i32>,
+    /// Rows per page: 20 if left out, kept between 1 and 100.
+    pub limit: Option<u32>,
+    pub date_from: Option<NaiveDate>,
+    pub date_to: Option<NaiveDate>,
+    /// Any of these statuses, or all if empty. Repeat for more than one:
+    /// `status=Pending&status=Accepted`.
+    #[serde(default)]
+    pub status: Vec<LeaveStatus>,
+}
+
+/// One page of Team Leave, with the same date rule as My Leave.
+#[derive(Debug, Default, Deserialize, TS)]
+#[ts(export)]
+pub struct TeamLeavePageQuery {
+    pub after: Option<i32>,
+    pub limit: Option<u32>,
+    pub date_from: Option<NaiveDate>,
+    pub date_to: Option<NaiveDate>,
 }
 
 #[cfg(test)]

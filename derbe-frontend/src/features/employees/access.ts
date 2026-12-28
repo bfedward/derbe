@@ -7,7 +7,7 @@ import type { EmployeeResponse } from "@/bindings/EmployeeResponse";
  */
 export function canOpenEmployee(
   user: CurrentUser | undefined,
-  employee: EmployeeResponse,
+  employee: Pick<EmployeeResponse, "employee_unid" | "manager_unid">,
 ) {
   switch (user?.role) {
     case "Admin":

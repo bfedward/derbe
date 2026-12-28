@@ -103,8 +103,7 @@ async fn get_leave_types_success() {
 
     let response_text: serde_json::Value = get_response_body_as_json(response).await;
 
-    assert!(response_text.is_array());
-    let leave_types = response_text.as_array().unwrap();
+    let leave_types = response_text["rows"].as_array().unwrap();
 
     assert_eq!(
         leave_types.len(),

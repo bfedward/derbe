@@ -1,0 +1,126 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT\n                lr.id AS \"leave_request_id\",\n                lt.name AS \"leave_type\",\n                lr.leave_status AS \"leave_status!: LeaveStatus\",\n                lr.date_from,\n                lr.date_to,\n                lr.total_duration\n            FROM leave_requests lr\n            JOIN leave_types lt ON lr.leave_type_id = lt.id\n            WHERE lr.employee_unid = $1\n              AND ($2::valid_leave_statuses[] IS NULL OR lr.leave_status = ANY($2))\n              AND ($3::date IS NULL OR lr.date_to >= $3)\n              AND ($4::date IS NULL OR lr.date_from <= $4)\n              -- Newest first, so the next page is *earlier* in (date_from, id).\n              AND ($5::int IS NULL OR (lr.date_from, lr.id) <\n                   (SELECT date_from, id FROM leave_requests WHERE id = $5 AND employee_unid = $1))\n            ORDER BY lr.date_from DESC, lr.id DESC\n            LIMIT $6\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "leave_request_id",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "leave_requests",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "leave_type",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "leave_types",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "leave_status!: LeaveStatus",
+        "type_info": {
+          "Custom": {
+            "name": "valid_leave_statuses",
+            "kind": {
+              "Enum": [
+                "Pending",
+                "MoreInfoReq",
+                "Cancelled",
+                "Rejected",
+                "Accepted"
+              ]
+            }
+          }
+        },
+        "origin": {
+          "Table": {
+            "table": "leave_requests",
+            "name": "leave_status"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "date_from",
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "leave_requests",
+            "name": "date_from"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "date_to",
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "leave_requests",
+            "name": "date_to"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "total_duration",
+        "type_info": "Float8",
+        "origin": {
+          "Table": {
+            "table": "leave_requests",
+            "name": "total_duration"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        {
+          "Custom": {
+            "name": "valid_leave_statuses[]",
+            "kind": {
+              "Array": {
+                "Custom": {
+                  "name": "valid_leave_statuses",
+                  "kind": {
+                    "Enum": [
+                      "Pending",
+                      "MoreInfoReq",
+                      "Cancelled",
+                      "Rejected",
+                      "Accepted"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "Date",
+        "Date",
+        "Int4",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "9c37dfe41969b887f912b999778d245ad3b08f244b606337aa3a50deae472eb8"
+}

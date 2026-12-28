@@ -1,19 +1,17 @@
 import type { LeaveStatus } from "@/bindings/LeaveStatus";
 import { Badge } from "@/components/ui/badge";
+import { LEAVE_STATUS_LABELS } from "@/features/leave/constants";
 
-const LEAVE_STATUS_PRESENTATION = {
-  Accepted: { label: "Accepted", variant: "accepted" },
-  Pending: { label: "Pending", variant: "pending" },
-  MoreInfoReq: { label: "More Info Required", variant: "pending" },
-  Cancelled: { label: "Cancelled", variant: "rejected" },
-  Rejected: { label: "Rejected", variant: "rejected" },
-} satisfies Record<
-  LeaveStatus,
-  { label: string; variant: "accepted" | "pending" | "rejected" }
->;
+const LEAVE_STATUS_VARIANTS = {
+  Accepted: "accepted",
+  Pending: "pending",
+  MoreInfoReq: "pending",
+  Cancelled: "rejected",
+  Rejected: "rejected",
+} satisfies Record<LeaveStatus, "accepted" | "pending" | "rejected">;
 
 export function LeaveStatusBadge({ status }: { status: LeaveStatus }) {
-  const presentation = LEAVE_STATUS_PRESENTATION[status];
-
-  return <Badge variant={presentation.variant}>{presentation.label}</Badge>;
+  return (
+    <Badge variant={LEAVE_STATUS_VARIANTS[status]}>{LEAVE_STATUS_LABELS[status]}</Badge>
+  );
 }
