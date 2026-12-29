@@ -4,6 +4,8 @@ Internal development history for Derbe. Not user-facing.
 
 ## [Unreleased]
 
+- Added a benchmark of the API in `docs/performance`: k6 load tests against a temporary PostgreSQL, with p50 to p99.9 for each endpoint, a capacity test, graphs and an HTML page. No published numbers yet. `IMPROVEMENTS.md` lists ideas to make the API faster. No application code changed.
+
 - Fixed `pnpm dev` compiling while PostgreSQL was still starting up, which failed every `sqlx` query macro. `wait-on tcp:5432` only checked that the port was open. The new `dev:db-ready` script waits until `sqlx migrate info` can query the database.
 
 - The assistant takes attachments: a paperclip in the message box, or drag and drop anywhere on the panel. Confirming a new request uploads them through the existing attachment endpoint; a failed upload keeps the request and is shown on the card. The model gets only the file names (`attached_files`), never the content.
