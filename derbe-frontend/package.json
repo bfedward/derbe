@@ -27,7 +27,7 @@
     "react-dom": "19.2.8",
     "react-hook-form": "7.87.0",
     "react-router-dom": "7.9.4",
-    "zod": "4.4.3"
+    "zod": "4.6.6"
   },
   "devDependencies": {
     "@biomejs/biome": "2.3.4",
