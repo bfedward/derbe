@@ -121,13 +121,15 @@ jobs:
 
       - name: Configure SSH with a pinned host key
         env:
+          SERVER_HOST_KEY: ${{ vars.SERVER_HOST_KEY }}
           SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
           SERVER_IP: ${{ vars.SERVER_IP }}
         run: |
           install -m 700 -d ~/.ssh
           printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/id_ed25519
           chmod 600 ~/.ssh/id_ed25519
-          ssh-keyscan -H "$SERVER_IP" >> ~/.ssh/known_hosts
+          : "${SERVER_HOST_KEY:?Set the SERVER_HOST_KEY variable of the production environment}"
+          printf '%s\n' "$SERVER_HOST_KEY" > ~/.ssh/known_hosts
           cat > ~/.ssh/config <<SSHCONF
           Host derbe
             HostName $SERVER_IP
@@ -149,6 +151,8 @@ jobs:
 
       - name: Write server .env (secrets over stdin)
         env:
+          POSTGRES_USER: ${{ vars.POSTGRES_USER }}
+          POSTGRES_DATABASE: ${{ vars.POSTGRES_DATABASE }}
           POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
           JWT_SECRET: ${{ secrets.JWT_SECRET }}
           DOCKER_USERNAME: ${{ secrets.PROD_DOCKER_USERNAME }}
@@ -167,6 +171,8 @@ jobs:
           FRONTEND_IMAGE_TAG: ${{ needs.build_frontend.outputs.image_tag || 'frontend-latest' }}
         run: |
           {
+            echo "POSTGRES_USER=$POSTGRES_USER"
+            echo "POSTGRES_DATABASE=$POSTGRES_DATABASE"
             echo "POSTGRES_PASSWORD=$POSTGRES_PASSWORD"
             echo "JWT_SECRET=$JWT_SECRET"
             echo "DOCKER_USERNAME=$DOCKER_USERNAME"
@@ -214,37 +220,19 @@ jobs:
           docker compose -f docker-compose.prod.yml --env-file .env up -d db
           docker compose -f docker-compose.prod.yml --env-file .env up -d --no-deps backend frontend
 
-          # Nginx configuration paths.
-          nginx_available="/etc/nginx/sites-available/derbe"
-          nginx_enabled="/etc/nginx/sites-enabled/derbe"
           cert="/etc/letsencrypt/live/$domain/fullchain.pem"
 
-          # First deployment: activate HTTP-only configuration.
+          # nginx includes nginx.active.conf (set up by setup_server.sh), so switching
+          # configs is just repointing this symlink, which needs no sudo.
           if ! sudo test -f "$cert"; then
+            # First deploy: serve HTTP only, so certbot can prove the domain.
             ln -sfn "$deploy_dir/nginx.prod.bootstrap.conf" "$deploy_dir/nginx.active.conf"
-
-            sudo ln -sfn "$deploy_dir/nginx.active.conf" "$nginx_available"
-            sudo ln -sfn "$nginx_available" "$nginx_enabled"
-            sudo rm -f /etc/nginx/sites-enabled/default
-
             sudo nginx -t
             sudo systemctl reload nginx
-
-            # Obtain the TLS certificate.
-            sudo certbot certonly --nginx \
-              -d "$domain" \
-              -m "$email" \
-              --agree-tos \
-              --non-interactive
+            sudo certbot certonly --nginx -d "$domain" -m "$email" --agree-tos --non-interactive
           fi
 
-          # Activate production HTTPS configuration.
           ln -sfn "$deploy_dir/nginx.prod.conf" "$deploy_dir/nginx.active.conf"
-
-          sudo ln -sfn "$deploy_dir/nginx.active.conf" "$nginx_available"
-          sudo ln -sfn "$nginx_available" "$nginx_enabled"
-          sudo rm -f /etc/nginx/sites-enabled/default
-
           sudo nginx -t
           sudo systemctl reload nginx
 

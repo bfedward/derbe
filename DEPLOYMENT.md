@@ -41,7 +41,7 @@ scp scripts/setup_server.sh root@SERVER_IP:/root/
 ssh root@SERVER_IP 'DEPLOY_PUBLIC_KEY="$(cat)" bash /root/setup_server.sh' < derbe_deploy.pub
 ```
 
-This installs Docker, nginx and certbot, creates the `deploy` user (limited sudo), opens only SSH and web ports in `ufw`, and schedules the nightly database backup.
+This installs Docker, nginx and certbot, creates the `deploy` user (limited sudo), opens only SSH and web ports in `ufw`, turns off SSH password logins (only if root already has a key), turns on automatic security updates, and schedules the nightly database backup. It's safe to run again on an existing server.
 
 ### 4. GitHub settings
 
@@ -52,15 +52,16 @@ Settings > Environments > create `production` (optionally add yourself as requir
 | secret   | `SSH_PRIVATE_KEY`       | content of `derbe_deploy`                         |
 | secret   | `PROD_DOCKER_USERNAME`  | Docker Hub username                               |
 | secret   | `PROD_DOCKER_PASSWORD`  | Docker Hub access token (read/write)              |
-| secret   | `POSTGRES_USER`         | e.g. `postgres`                                   |
-| secret   | `POSTGRES_DATABASE`     | e.g. `derbe`                                      |
 | secret   | `POSTGRES_PASSWORD`     | long random string (`openssl rand -hex 32`)       |
 | secret   | `JWT_SECRET`            | long random string (`openssl rand -hex 48`)       |
 | secret   | `RESEND_API_KEY`        | content of `derbe-production`                     |
 | secret   | `ANTHROPIC_API_KEY`     | optional, for the leave assistant (see step 6)    |
 | secret   | `S3_ACCESS_KEY`         | Object Storage access key (see step 5)            |
 | secret   | `S3_SECRET_KEY`         | Object Storage secret key (see step 5)            |
+| variable | `POSTGRES_USER`         | `derbe`                                           |
+| variable | `POSTGRES_DATABASE`     | `derbe`                                           |
 | variable | `SERVER_IP`             | server IPv4                                       |
+| variable | `SERVER_HOST_KEY`       | `ssh-keyscan -t ed25519 SERVER_IP` (check the fingerprint first) |
 | variable | `PROD_DOCKER_REPOSITORY`| Docker Hub repository name, e.g. `derbe`          |
 | variable | `DERBE_DOMAIN`          | e.g. `derbe.example.com`                          |
 | variable | `LETSENCRYPT_EMAIL`     | email for certificate expiry notices              |
@@ -70,7 +71,38 @@ Settings > Environments > create `production` (optionally add yourself as requir
 | variable | `S3_BUCKET`             | `derbe-media-prod`                                |
 | variable | `ANTHROPIC_MODEL`       | optional, e.g. `claude-sonnet-5-5` (see step 6)   |
 
+`POSTGRES_USER` and `POSTGRES_DATABASE` must match the user and database the volume was first created with (`derbe`).
+
 The Docker Hub repository can be private. Both images live in it, tagged `backend-<sha>` and `frontend-<sha>`.
+
+A rebuilt or replaced server has new host keys. Compare `ssh-keyscan -t ed25519 SERVER_IP | ssh-keygen -lf -` with `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` run on the server, then update `SERVER_HOST_KEY` before deploying.
+
+## First admin
+
+A fresh database has no users. Hash a password on your laptop (it isn't shown or saved):
+
+```bash
+cd derbe-backend
+read -rs P && printf '%s' "$P" | cargo run -q --bin create_password; unset P
+```
+
+Then on the server, with the hash pasted in. The quotes around `'SQL'` stop the shell changing the `$` signs:
+
+```bash
+cd ~/derbe
+docker compose -f docker-compose.prod.yml --env-file .env exec -T db psql -U derbe -d derbe <<'SQL'
+INSERT INTO divisions (name) VALUES ('Head Office');
+INSERT INTO locations (name) VALUES ('London');
+INSERT INTO employees (first_name, last_name, job_title, email, password, role,
+                       division_id, employment_type, location_id)
+SELECT 'First', 'Last', 'Administrator', 'you@example.org', 'PASTE-HASH-HERE',
+       'Admin', d.id, 'Permanent', l.id
+FROM divisions d, locations l
+WHERE d.name = 'Head Office' AND l.name = 'London';
+SQL
+```
+
+Sign in, then add everyone else in the app, so they get set-password emails.
 
 ### 5. Object storage (profile pictures and leave request attachments)
 
