@@ -3,24 +3,6 @@
 
 - sempahore for tests?
 
-- Fix the script that sets up the Hetzner server.
-
-- Add Playwright scripts
-
-- Pagination? Cursoring? GraphQL?? Suggestions W5
-
 - Reset password link on login screen
 
 - Leave request details - show the approved leave of everybody in the same location and division.
-
-- All leave: filter by manager, location, division. Show a key of leave type colours. Show employee avatars here.
-- Team Leave: grid view and calendar view.
-- Show avatars everywhere names are shown.
-- Organisation page: make a hook with isAdminOrManager. Don't have magic strings.
-- Organisation grid: filter by manager, employement type, role.
-
-- Remove magic strings:
-#[ts(export, repr(enum = name))]
-pub enum EmployeeRole...
-
-- nuqs: filter state in url?
