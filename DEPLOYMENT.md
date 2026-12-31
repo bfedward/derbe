@@ -38,8 +38,10 @@ ssh-keygen -t ed25519 -f derbe_deploy -C github-actions -N ""
 
 ```bash
 scp scripts/setup_server.sh root@SERVER_IP:/root/
-ssh root@SERVER_IP 'DEPLOY_PUBLIC_KEY="$(cat)" bash /root/setup_server.sh' < derbe_deploy.pub
+ssh root@SERVER_IP 'DEPLOY_PUBLIC_KEY="$(cat)" DERBE_DOMAIN=your.domain LETSENCRYPT_EMAIL=you@example.org bash /root/setup_server.sh' < derbe_deploy.pub
 ```
+
+If `DERBE_DOMAIN` or `LETSENCRYPT_EMAIL` change in GitHub, run the script again, because the sudo rules name them.
 
 This installs Docker, nginx and certbot, creates the `deploy` user (limited sudo), opens only SSH and web ports in `ufw`, turns off SSH password logins (only if root already has a key), turns on automatic security updates, and schedules the nightly database backup. It's safe to run again on an existing server.
 

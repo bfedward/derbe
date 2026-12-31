@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# One-time setup of a fresh Ubuntu 24.04 server for Derbe. Safe to run again.
+# One-time setup of a fresh Ubuntu 24.04 or later (sudo-rs from 25.10) server for Derbe. Safe to run again.
 #
 # Using the public half of the GitHub Actions deploy key:
 #   scp scripts/setup_server.sh root@SERVER_IP:/root/
@@ -19,6 +19,13 @@ ACTIVE_CONF="$DEPLOY_DIR/nginx.active.conf"
 : "${DEPLOY_PUBLIC_KEY:?Set DEPLOY_PUBLIC_KEY to the public half of the deploy SSH key}"
 ssh-keygen -lf <(printf '%s\n' "$DEPLOY_PUBLIC_KEY") >/dev/null 2>&1 ||
     { echo "DEPLOY_PUBLIC_KEY is not an SSH public key." >&2; exit 1; }
+    
+: "${DERBE_DOMAIN:?Set DERBE_DOMAIN, e.g. derbe.app}"
+: "${LETSENCRYPT_EMAIL:?Set LETSENCRYPT_EMAIL, the email certbot registers with}"
+# Both go into the sudo rules, so allow only plain characters.
+[[ $DERBE_DOMAIN =~ ^[a-z0-9.-]+$ ]] || { echo "DERBE_DOMAIN looks wrong." >&2; exit 1; }
+[[ $LETSENCRYPT_EMAIL =~ ^[A-Za-z0-9._+-]+@[A-Za-z0-9.-]+$ ]] ||
+    { echo "LETSENCRYPT_EMAIL looks wrong." >&2; exit 1; }
 
 step() { printf '\n== %s\n' "$1"; }
 
@@ -54,13 +61,17 @@ chmod 600 "$keys"
 install -d -m 755 -o "$DEPLOY_USER" -g "$DEPLOY_USER" "$DEPLOY_DIR"
 
 step "Sudo rules for the Deploy workflow"
-# Exactly the commands the workflow runs with sudo. Switching nginx configs needs none:
-# the workflow repoints nginx.active.conf, which the deploy user owns.
-cat > /etc/sudoers.d/derbe-deploy <<SUDOERS
-$DEPLOY_USER ALL=(root) NOPASSWD: $(command -v nginx) -t, $(command -v systemctl) reload nginx, $(command -v certbot) certonly *, $(type -P test) -f /etc/letsencrypt/live/*
+# sudo-rs (Ubuntu 25.10 and later) doesn't allow wildcards in arguments, so each rule
+# is the exact command deploy.yml runs. If the domain or email changes, run this again.
+# Switching nginx configs needs no sudo: the workflow repoints nginx.active.conf.
+sudoers_tmp="$(mktemp)"
+cat > "$sudoers_tmp" <<SUDOERS
+$DEPLOY_USER ALL=(root) NOPASSWD: $(command -v nginx) -t, $(command -v systemctl) reload nginx, $(type -P test) -f /etc/letsencrypt/live/$DERBE_DOMAIN/fullchain.pem, $(command -v certbot) certonly --nginx -d $DERBE_DOMAIN -m $LETSENCRYPT_EMAIL --agree-tos --non-interactive
 SUDOERS
-chmod 440 /etc/sudoers.d/derbe-deploy
-visudo -cf /etc/sudoers.d/derbe-deploy
+# Check before installing: a bad file in /etc/sudoers.d can break sudo for everyone.
+visudo -cf "$sudoers_tmp"
+install -m 440 -o root -g root "$sudoers_tmp" /etc/sudoers.d/derbe-deploy
+rm -f "$sudoers_tmp"
 
 step "nginx"
 # nginx loads whatever nginx.active.conf points to: the HTTP-only bootstrap config until
@@ -98,7 +109,7 @@ KbdInteractiveAuthentication no
 PermitRootLogin prohibit-password
 SSHD
     sshd -t
-    systemctl reload ssh
+    systemctl try-reload-or-restart ssh
 else
     echo "WARNING: root has no SSH key, so password logins are still allowed."
 fi
